@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Place } from "../api/place.ts";
 import { weekVerdict } from "../details.ts";
-import { conditionLabel, degrees } from "../format.ts";
+import { conditionLabel } from "../format.ts";
+import { useUnits } from "../state/units.tsx";
 import { Glyph } from "./Icons.tsx";
 
 export function clock(minutes: number): string {
@@ -16,6 +17,7 @@ export function clock(minutes: number): string {
 export function Hero({ place, localMinutes }: { place: Place; localMinutes: number | null }) {
   const { current, location } = place;
   const today = place.daily[0];
+  const { degrees } = useUnits();
   const ref = useRef<HTMLElement>(null);
   const [compact, setCompact] = useState(false);
 

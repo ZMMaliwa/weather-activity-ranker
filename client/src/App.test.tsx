@@ -176,12 +176,94 @@ it("offers recent searches when the box is empty", async () => {
   expect(screen.queryByRole("listbox", { name: "Recent searches" })).toBeNull();
 });
 
+it("retries suggestions once when the first request fails", async () => {
+  const api = stubApi({ Durban: durban });
+  const real = api.getMockImplementation()!;
+  let failed = false;
+  api.mockImplementation(async (url, init) => {
+    if (!failed && String(init?.body).includes("searchPlaces")) {
+      failed = true;
+      return Response.json({ errors: [{ message: "The weather service isn't responding." }] });
+    }
+    return real(url, init);
+  });
+  render(<App />);
+  fireEvent.focus(searchBox());
+  fireEvent.change(searchBox(), { target: { value: "dur" } });
+  expect(await screen.findByRole("option", { name: /Durban/ }, { timeout: 3000 })).toBeTruthy();
+  expect(screen.queryByText(/Suggestions aren't available/)).toBeNull();
+});
+
+it("says suggestions aren't available when the retry fails too", async () => {
+  const api = stubApi({ Durban: durban });
+  const real = api.getMockImplementation()!;
+  api.mockImplementation(async (url, init) =>
+    String(init?.body).includes("searchPlaces")
+      ? Response.json({ errors: [{ message: "The weather service isn't responding." }] })
+      : real(url, init),
+  );
+  render(<App />);
+  fireEvent.focus(searchBox());
+  fireEvent.change(searchBox(), { target: { value: "dur" } });
+  expect(await screen.findByText(/Suggestions aren't available/, {}, { timeout: 3000 })).toBeTruthy();
+});
+
 it("says so when nothing matches what's typed", async () => {
   stubApi({ Durban: durban });
   render(<App />);
   fireEvent.focus(searchBox());
   fireEvent.change(searchBox(), { target: { value: "zzz" } });
   expect(await screen.findByText('No places match "zzz".')).toBeTruthy();
+});
+
+it("toggles the saved places list with the menu button, which turns into an X", async () => {
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  const list = screen.getByRole("complementary", { name: "Saved places" });
+  expect(list.classList.contains("open")).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: "Show saved places" }));
+  expect(list.classList.contains("open")).toBe(true);
+  const close = screen.getByRole("button", { name: "Close saved places" });
+  expect(close.getAttribute("aria-expanded")).toBe("true");
+  // The page dots step aside while the list covers the page.
+  expect(screen.queryByRole("navigation", { name: "Places" })).toBeNull();
+
+  fireEvent.click(close);
+  expect(list.classList.contains("open")).toBe(false);
+  expect(screen.getByRole("button", { name: "Show saved places" })).toBeTruthy();
+});
+
+it("charts rain for each day of the week in the precipitation tile", async () => {
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  const days = within(screen.getByRole("region", { name: "Precipitation" })).getByRole("list", { name: "Rain by day" });
+  expect(within(days).getAllByRole("listitem")).toHaveLength(johannesburg.daily.length);
+  expect(within(days).getByText(/^Today: \d+ mm$/)).toBeTruthy();
+});
+
+it("switches every temperature to Fahrenheit and remembers it", async () => {
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  const { unmount } = render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  const hero = () => screen.getByRole("region", { name: "Current conditions" });
+  expect(within(hero()).getByText("24°")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Fahrenheit" }));
+  // Converted before rounding: 24.4 °C is 76 °F (not 24 → 75), and 27.2 / 15.8 are 81 / 60.
+  expect(within(hero()).getByText("76°")).toBeTruthy();
+  expect(within(hero()).getByText("H:81° L:60°")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Fahrenheit" }).getAttribute("aria-pressed")).toBe("true");
+
+  unmount();
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  expect(within(hero()).getByText("76°")).toBeTruthy();
 });
 
 it("fills the detail tiles", async () => {
@@ -193,7 +275,9 @@ it("fills the detail tiles", async () => {
   const tile = (title: string) => screen.getByRole("region", { name: title });
   expect(within(tile("UV index")).getByText("High")).toBeTruthy();
   expect(within(tile("UV index")).getByText("Use sun protection until 12:00.")).toBeTruthy();
-  expect(within(tile("Humidity")).getByText("The dew point is 10° right now.")).toBeTruthy();
+  expect(within(tile("Humidity")).getByText("Dew point 10°")).toBeTruthy();
+  expect(within(tile("Feels like")).getByText(/^Actual /)).toBeTruthy();
+  expect(within(tile("Visibility")).getByText("Clear", { selector: ".tile-label" })).toBeTruthy();
   expect(within(tile("Wind")).getByText("225° SW")).toBeTruthy();
   expect(within(tile("Wind")).getByText("34 km/h")).toBeTruthy();
   expect(within(tile("Precipitation")).getByText("8 mm expected on Friday.")).toBeTruthy();

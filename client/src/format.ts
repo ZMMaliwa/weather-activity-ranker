@@ -28,7 +28,11 @@ export function conditionLabel(condition: Condition, isDay = true): string {
   }
 }
 
-export const degrees = (celsius: number) => `${Math.round(celsius)}°`;
+export const toFahrenheit = (celsius: number) => (celsius * 9) / 5 + 32;
+
+/** A Celsius value shown in either unit, rounded: degrees(24) is "24°", degrees(24, "F") is "75°". */
+export const degrees = (celsius: number, unit: "C" | "F" = "C") =>
+  `${Math.round(unit === "F" ? toFahrenheit(celsius) : celsius)}°`;
 
 /**
  * Dates come without a time zone and are already local to the place, so read

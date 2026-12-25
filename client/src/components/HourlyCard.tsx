@@ -1,6 +1,7 @@
 import type { DayForecast, HourForecast } from "../api/place.ts";
 import { hourlyItems, hourlySummary } from "../details.ts";
-import { clockTime, degrees } from "../format.ts";
+import { clockTime } from "../format.ts";
+import { useUnits } from "../state/units.tsx";
 import { Glyph, WeatherIcon } from "./Icons.tsx";
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function HourlyCard({ hours, days, windGustKmh }: Props) {
+  const { degrees } = useUnits();
   if (hours.length === 0) return null;
   return (
     <section className="card area-hourly" aria-label="Hourly forecast">

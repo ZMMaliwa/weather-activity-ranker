@@ -1,6 +1,7 @@
 import type { DayForecast } from "../api/place.ts";
 import { temperatureColor } from "../details.ts";
-import { degrees, weekday } from "../format.ts";
+import { weekday } from "../format.ts";
+import { useUnits } from "../state/units.tsx";
 import { Card } from "./Card.tsx";
 import { WeatherIcon } from "./Icons.tsx";
 
@@ -14,6 +15,7 @@ interface Props {
  * can compare days at a glance. Today also gets a dot for the current temperature.
  */
 export function DailyCard({ days: forecast, currentTempC }: Props) {
+  const { degrees } = useUnits();
   // Stretch today to include the live reading, which can fall outside the daily range.
   const days = forecast.map((day, i) =>
     i === 0

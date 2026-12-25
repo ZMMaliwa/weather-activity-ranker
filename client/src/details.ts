@@ -31,6 +31,20 @@ export function visibilityNote(km: number): string {
   return "Fog is limiting visibility.";
 }
 
+export function visibilityLevel(km: number): string {
+  if (km >= 10) return "Clear";
+  if (km >= 5) return "Light haze";
+  if (km >= 1) return "Hazy";
+  return "Foggy";
+}
+
+export function humidityNote(percent: number): string {
+  if (percent >= 85) return "Very humid. The air feels heavy.";
+  if (percent >= 65) return "Humid, but comfortable.";
+  if (percent >= 35) return "Comfortable humidity.";
+  return "Dry air. Stay hydrated.";
+}
+
 export function pressureNote(hpa: number): string {
   if (hpa < 1000) return "Low pressure. Unsettled weather is likely.";
   if (hpa > 1025) return "High pressure. Settled weather is likely.";

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { PlaceLocation } from "../api/place.ts";
-import { conditionLabel, degrees } from "../format.ts";
+import { conditionLabel } from "../format.ts";
 import { localMinutes, sceneAt } from "../sky.ts";
 import { skyGradient } from "../skyPalette.ts";
 import { refOf, type SavedPlace } from "../state/savedPlaces.ts";
+import { useUnits } from "../state/units.tsx";
 import { usePlaceSummary } from "../state/usePlaceSummary.ts";
 import type { SearchStatus } from "../state/useSearch.ts";
 import { clock } from "./Hero.tsx";
@@ -35,11 +36,14 @@ export function LocationsPanel(props: Props) {
     <aside className={`locations ${open ? "open" : ""}`} aria-label="Saved places">
       <header className="locations-header">
         <h2>Weather</h2>
-        {places.length > 0 && (
-          <button type="button" className="text-button" onClick={() => setEditing((on) => !on)}>
-            {editing ? "Done" : "Edit"}
-          </button>
-        )}
+        <span className="locations-actions">
+          <UnitSwitch />
+          {places.length > 0 && (
+            <button type="button" className="text-button" onClick={() => setEditing((on) => !on)}>
+              {editing ? "Done" : "Edit"}
+            </button>
+          )}
+        </span>
       </header>
 
       <PlaceSearch
@@ -88,8 +92,29 @@ export function LocationsPanel(props: Props) {
   );
 }
 
+/** A two-way °C / °F switch. Readings are stored in Celsius and converted only for display. */
+function UnitSwitch() {
+  const { unit, setUnit } = useUnits();
+  return (
+    <span className="unit-switch" role="group" aria-label="Temperature unit">
+      {(["C", "F"] as const).map((u) => (
+        <button
+          key={u}
+          type="button"
+          aria-pressed={unit === u}
+          aria-label={u === "C" ? "Celsius" : "Fahrenheit"}
+          onClick={() => setUnit(u)}
+        >
+          °{u}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 function LocationCard({ place, selected, onSelect }: { place: SavedPlace; selected: boolean; onSelect: () => void }) {
   const summary = usePlaceSummary(refOf(place));
+  const { degrees } = useUnits();
   const today = summary?.daily[0];
   const background = summary
     ? skyGradient(sceneAt(summary.current, today, summary.utcOffsetSeconds))

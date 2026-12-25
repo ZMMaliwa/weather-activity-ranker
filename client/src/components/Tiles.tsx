@@ -3,14 +3,18 @@ import type { Place } from "../api/place.ts";
 import {
   compassPoint,
   feelsLikeNote,
+  humidityNote,
   precipitationNote,
   pressureNote,
   uvNote,
+  temperatureColor,
+  visibilityLevel,
   visibilityNote,
   windNote,
 } from "../details.ts";
-import { clockTime, degrees, uvLevel } from "../format.ts";
+import { clockTime, uvLevel, weekday } from "../format.ts";
 import { hasSunriseAndSunset, minutesOfDay } from "../sky.ts";
+import { useUnits } from "../state/units.tsx";
 import { Card } from "./Card.tsx";
 import type { GlyphName } from "./Icons.tsx";
 
@@ -24,10 +28,10 @@ interface TileProps {
   children?: ReactNode;
 }
 
-/** A square detail tile: a big value, an optional graphic and a sentence at the bottom. */
+/** A detail tile: a big value and label, a small graphic, and a sentence at the bottom. */
 function Tile({ title, icon, value, label, note, className = "", children }: TileProps) {
   return (
-    <Card title={title} icon={icon} className={`tile ${className}`}>
+    <Card title={title} icon={icon} className={`tile ${className}`.trim()}>
       <p className="tile-value">{value}</p>
       {label && <p className="tile-label">{label}</p>}
       {children}
@@ -149,7 +153,7 @@ function Compass({ directionDeg, speedKmh }: { directionDeg: number | null; spee
 
 export function WindTile({ place }: { place: Place }) {
   const { windKmh, windDirectionDeg } = place.current;
-  // Wind and gusts can come from different sources; gusts are never below the wind itself.
+  // Gusts are never shown below the wind itself, even if a reading says so.
   const windGustKmh = place.current.windGustKmh == null ? null : Math.max(place.current.windGustKmh, windKmh);
   return (
     <Card title="Wind" icon="wind" className="tile area-wind">
@@ -184,6 +188,9 @@ export function WindTile({ place }: { place: Place }) {
 export function PrecipitationTile({ place }: { place: Place }) {
   const today = place.daily[0];
   if (!today) return null;
+  const week = place.daily.slice(0, 7);
+  // At least 5 mm tall, so a dry week shows flat stubs rather than bars blown up from nothing.
+  const tallest = Math.max(5, ...week.map((d) => d.precipitationMm));
   return (
     <Tile
       title="Precipitation"
@@ -191,44 +198,100 @@ export function PrecipitationTile({ place }: { place: Place }) {
       value={`${Math.round(today.precipitationMm)} mm`}
       label="Today"
       note={precipitationNote(place.daily)}
-    />
+    >
+      <ol className="rain-bars" aria-label="Rain by day">
+        {week.map((day, i) => (
+          <li key={day.date} className={i === 0 ? "today" : undefined}>
+            <span className="rain-bar" aria-hidden="true">
+              <span style={{ height: `${Math.max(day.precipitationMm / tallest, 0.06) * 100}%` }} />
+            </span>
+            <span className="rain-day">
+              <span aria-hidden="true">{i === 0 ? "T" : weekday(day.date).slice(0, 1)}</span>
+              <span className="visually-hidden">
+                {i === 0 ? "Today" : weekday(day.date, "long")}: {Math.round(day.precipitationMm)} mm
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Tile>
   );
 }
 
 export function FeelsLikeTile({ place }: { place: Place }) {
   const { temperatureC, feelsLikeC } = place.current;
+  const today = place.daily[0];
+  const { degrees } = useUnits();
+  // Today's low to high, stretched to fit both readings, with a little room either side.
+  const low = Math.min(today?.tempMinC ?? temperatureC, temperatureC, feelsLikeC) - 2;
+  const high = Math.max(today?.tempMaxC ?? temperatureC, temperatureC, feelsLikeC) + 2;
+  const at = (c: number) => `${((c - low) / (high - low)) * 100}%`;
   return (
     <Tile
       title="Feels like"
       icon="thermometer"
       value={degrees(feelsLikeC)}
+      label={`Actual ${degrees(temperatureC)}`}
       note={feelsLikeNote(temperatureC, feelsLikeC)}
-    />
+    >
+      <span
+        className="scale scale-temp"
+        aria-hidden="true"
+        style={{ background: `linear-gradient(90deg, ${temperatureColor(low)}, ${temperatureColor(high)})` }}
+      >
+        <span className="scale-dot scale-dot-ghost" style={{ left: at(temperatureC) }} />
+        <span className="scale-dot" style={{ left: at(feelsLikeC) }} />
+      </span>
+      <span className="scale-legend" aria-hidden="true">
+        <span>{degrees(low + 2)}</span>
+        <span>{degrees(high - 2)}</span>
+      </span>
+    </Tile>
   );
 }
 
 export function HumidityTile({ place }: { place: Place }) {
   const { humidity, dewPointC } = place.current;
+  const { degrees } = useUnits();
+  const filled = Math.round(humidity / 10);
   return (
     <Tile
       title="Humidity"
       icon="humidity"
       value={`${Math.round(humidity)}%`}
-      note={dewPointC != null ? `The dew point is ${degrees(dewPointC)} right now.` : undefined}
-    />
+      label={dewPointC != null ? `Dew point ${degrees(dewPointC)}` : undefined}
+      note={humidityNote(humidity)}
+    >
+      <span className="meter" aria-hidden="true">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} className={i < filled ? "on" : undefined} />
+        ))}
+      </span>
+    </Tile>
   );
 }
 
 export function VisibilityTile({ place }: { place: Place }) {
   const km = place.current.visibilityKm;
   if (km == null) return null;
+  // 0 to 20 km+, on a square-root scale so fog and haze get room to show.
+  const position = Math.sqrt(Math.min(km, 20) / 20) * 100;
   return (
     <Tile
       title="Visibility"
       icon="eye"
       value={`${km >= 10 ? Math.round(km) : km.toFixed(1)} km`}
+      label={visibilityLevel(km)}
       note={visibilityNote(km)}
-    />
+    >
+      <span className="scale scale-visibility" aria-hidden="true">
+        <span className="scale-dot" style={{ left: `${position}%` }} />
+      </span>
+      <span className="scale-legend" aria-hidden="true">
+        <span>Fog</span>
+        <span>Clear</span>
+      </span>
+    </Tile>
   );
 }
 

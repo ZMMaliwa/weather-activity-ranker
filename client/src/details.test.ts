@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { DayForecast, HourForecast } from "./api/place.ts";
-import { compassPoint, hourlyItems, hourlySummary, precipitationNote, temperatureColor, uvNote, weekVerdict } from "./details.ts";
+import {
+  compassPoint,
+  hourlyItems,
+  hourlySummary,
+  humidityNote,
+  precipitationNote,
+  temperatureColor,
+  uvNote,
+  visibilityLevel,
+  weekVerdict,
+} from "./details.ts";
 
 const hour = (time: string, extra: Partial<HourForecast> = {}): HourForecast => ({
   time,
@@ -84,4 +94,27 @@ it("sums the week up from the top-ranked activity", () => {
   expect(weekVerdict(ranked(20))).toBe("Tough week. Surfing is your best bet");
   expect(weekVerdict(ranked(null))).toBeNull();
   expect(weekVerdict([{ activity: "INDOOR_SIGHTSEEING", averageScore: 88, days: [] }])).toBe("Best spent indoors this week");
+});
+
+describe("visibilityLevel", () => {
+  it.each([
+    [42, "Clear"],
+    [10, "Clear"],
+    [6, "Light haze"],
+    [2, "Hazy"],
+    [0.4, "Foggy"],
+  ])("calls %f km %s", (km, level) => {
+    expect(visibilityLevel(km)).toBe(level);
+  });
+});
+
+describe("humidityNote", () => {
+  it.each([
+    [92, "Very humid. The air feels heavy."],
+    [70, "Humid, but comfortable."],
+    [56, "Comfortable humidity."],
+    [20, "Dry air. Stay hydrated."],
+  ])("describes %i%%", (percent, note) => {
+    expect(humidityNote(percent)).toBe(note);
+  });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react
 import type { Place, PlaceLocation } from "./api/place.ts";
 import { BottomBar } from "./components/BottomBar.tsx";
 import { LocationsPanel } from "./components/LocationsPanel.tsx";
+import { MenuButton } from "./components/MenuButton.tsx";
 import { SkyBackdrop } from "./components/SkyBackdrop.tsx";
 import { WeatherSkeleton } from "./components/WeatherSkeleton.tsx";
 import { WeatherView } from "./components/WeatherView.tsx";
@@ -9,6 +10,7 @@ import { phaseOf, sceneFor } from "./sky.ts";
 import { addRecent, clearRecent, loadRecent } from "./state/recentSearches.ts";
 import { labelFor, refOf, useSavedPlaces } from "./state/savedPlaces.ts";
 import { usePlace } from "./state/usePlace.ts";
+import { UnitsProvider } from "./state/units.tsx";
 import { useSearch } from "./state/useSearch.ts";
 import { useLocalClock } from "./useLocalClock.ts";
 
@@ -90,9 +92,14 @@ export function App() {
   };
 
   return (
-    <>
+    <UnitsProvider>
       <SkyBackdrop scene={scene} />
       <div className="layout">
+        {saved.places.length > 0 && listOpen && (
+          // Tapping beside the drawer closes it. Phone only; it's hidden on desktop.
+          // Inside .layout so it stacks under the drawer, which .layout's z-index contains.
+          <div className="scrim" aria-hidden="true" onClick={() => setListOpen(false)} />
+        )}
         <LocationsPanel
           places={saved.places}
           selectedIndex={saved.selectedIndex}
@@ -135,14 +142,11 @@ export function App() {
         </main>
       </div>
 
-      {saved.places.length > 0 && (
-        <BottomBar
-          places={saved.places}
-          selectedIndex={saved.selectedIndex}
-          onSelect={select}
-          onOpenList={() => setListOpen(true)}
-        />
+      {/* With nothing saved the list is all there is, so there's nothing to toggle. */}
+      {saved.places.length > 0 && <MenuButton open={listOpen} onToggle={() => setListOpen((open) => !open)} />}
+      {saved.places.length > 0 && !listOpen && (
+        <BottomBar places={saved.places} selectedIndex={saved.selectedIndex} onSelect={select} />
       )}
-    </>
+    </UnitsProvider>
   );
 }

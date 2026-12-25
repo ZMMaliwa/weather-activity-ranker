@@ -192,7 +192,8 @@ export type GlyphName =
   | "eye"
   | "gauge"
   | "star"
-  | "list"
+  | "menu"
+  | "close"
   | "minus";
 
 const GLYPHS: Record<GlyphName, React.ReactNode> = {
@@ -251,7 +252,8 @@ const GLYPHS: Record<GlyphName, React.ReactNode> = {
     </>
   ),
   star: <path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" />,
-  list: <path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
   minus: <path d="M7 12h10" />,
 };
 
