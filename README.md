@@ -20,6 +20,8 @@ npm run typecheck
 
 **No API keys.** All weather data, from the current reading to the forecast and the waves behind the surfing score, comes from [Open-Meteo](https://open-meteo.com/), which is free and needs no key. `server/.env` is optional and only sets `PORT`.
 
+**Building for production.** `npm run build` writes the client to `client/dist`. In development Vite proxies `/graphql` to the API; for a build served elsewhere, set `VITE_API_URL` (e.g. `https://api.example.com/graphql`) when building, or put both behind one reverse proxy that sends `/graphql` to the API.
+
 ## Architecture
 
 One repo, two npm workspaces, TypeScript throughout: `server` (Node, Apollo Server) and `client` (React, Vite).
@@ -54,6 +56,7 @@ React client ──GraphQL──▶ resolvers ──▶ PlaceService ──▶ W
 - **The provider sits behind an interface.** Only `openMeteo.ts` knows what the API returns. WMO weather codes are mapped to one small `Condition` type, so the client never sees them.
 - **One source for everything.** The current reading comes from the same Open-Meteo forecast response as the hourly and daily data, so there's no second API, key or quota to manage.
 - **One retry for flaky upstreams.** Open-Meteo sometimes leaves a request hanging, so a timeout, network error or 5xx gets one more try with a longer timeout. A 4xx doesn't, because it won't change. Search suggestions get a second chance in the browser too: a failed request is retried once after a moment before "Suggestions aren't available" is shown.
+- **Limits on what one client can ask for.** Every place costs Open-Meteo calls, and GraphQL aliases would let one request ask for hundreds. A validation rule refuses more than two top-level fields per request (fragments included), and each client IP gets 120 requests a minute, which is plenty for typing in the search box. Both protect Open-Meteo's fair-use allowance, which every user shares.
 - **Fallbacks rather than failures.** If the marine API fails, surfing shows as "not available" and the other three are still ranked.
 - **Scorers are separate and pure.** They need no network or mocks to test, and each can change without touching the others. A new activity needs a scorer, an entry in `scoring/index.ts`, a value in the GraphQL enum and a label in the client.
 - **Ranking happens on the server.** Any other client gets the same results.
@@ -87,6 +90,8 @@ The app is modelled on the iPhone Weather app.
 - **What the week is good for comes first**, because it's the point of the app. A verdict pill in the hero ("Great week for surfing", or "Best spent indoors this week" when indoor sightseeing wins) links down to it. It's the first card, brighter than the rest and full width on desktop. The top pick gets large type, a score ring and its day-by-day scores with the best day highlighted. The other activities follow in ranked order, and each one opens to show its days.
 - **Backgrounds.** Apple's own Weather backgrounds are its artwork and can't be reused, so the sky here imitates their style rather than copying them. Clouds stay where they are, with only a slight sway, while rain and snow fall and lightning flashes.
 - **The sky shows both the weather and the time of day.** `sky.ts` works out dawn, day, dusk or night from the place's own clock and today's sunrise and sunset, then combines that with the current condition. It gets deep gradients, soft clouds at three depths, rain in depth with drops landing on the "glass", out-of-focus snowflakes, stars and a moon at night, a low warm sun at dawn and dusk, and lightning that lights the clouds. The scene logic is a pure function with tests; `SkyBackdrop` only draws it. Animations stop if the device asks for reduced motion.
+- **Weather stays current while the page is open.** The selected place and the list cards reload every 10 minutes and when you come back to the tab. The reload happens behind the current page, which stays up if it fails, so "Today" doesn't stay stuck on yesterday overnight.
+- **The phone drawer behaves like a dialog.** Opening it moves focus inside, Escape closes it (the first Escape only clears the search box), the page behind can't be reached by keyboard or screen reader, and closing it returns focus to the menu button.
 - **Local time comes from the place, not the browser.** The API returns the place's UTC offset, so Tokyo shows Tokyo's evening sky wherever you are, and the clock ticks once a minute.
 - **Desktop has the same features in a different layout**, like the Mac and iPad app: the list becomes a permanent sidebar, the hero sits above a four-column grid, the 7-day list and the activities sit side by side, and the tiles fill in below. The toolbar and swiping are phone-only. This is all CSS, with one set of components.
 - **Two queries, sized to the screen.** List cards use a small summary query (location, current reading, today's high and low), so the server's field resolvers skip the hourly data and the ranking for them.
@@ -96,7 +101,7 @@ The app is modelled on the iPhone Weather app.
 
 ### Scaling
 
-Forecasts (including the current reading) are cached in memory for 30 minutes, and locations and search suggestions for 24 hours, and identical requests at the same moment share one upstream call. With several server instances I'd move that cache to Redis behind the same provider interfaces, and add rate limiting in front of the API, mainly to stay within Open-Meteo's fair-use limits.
+Forecasts (including the current reading) are cached in memory for 30 minutes, and locations and search suggestions for 24 hours, and identical requests at the same moment share one upstream call. The rate limit and these caches live in memory, so they're per instance. With several server instances I'd move both to Redis behind the same interfaces, and read the client address from a trusted proxy's forwarded header rather than the socket.
 
 ## How AI assisted
 
