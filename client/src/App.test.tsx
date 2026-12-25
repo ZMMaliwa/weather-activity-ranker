@@ -17,7 +17,7 @@ afterEach(() => {
 const day = (date: string, score: number | null, reason = "Sunny") => ({ date, score, reason });
 
 const johannesburg: Place = {
-  location: { name: "Johannesburg", region: "Gauteng", country: "South Africa" },
+  location: { id: "993800", name: "Johannesburg", region: "Gauteng", country: "South Africa", countryCode: "ZA" },
   utcOffsetSeconds: 7200,
   current: {
     temperatureC: 24.4,
@@ -71,14 +71,24 @@ const johannesburg: Place = {
 
 const durban: Place = {
   ...johannesburg,
-  location: { name: "Durban", region: "KwaZulu-Natal", country: "South Africa" },
+  location: { id: "1007311", name: "Durban", region: "KwaZulu-Natal", country: "South Africa", countryCode: "ZA" },
 };
 
-/** A fake API that answers by place name. Anything else isn't found. */
+/**
+ * A fake API. Places are found by name or by their location id, and search
+ * suggestions are every place whose name contains what was typed.
+ */
 function stubApi(places: Record<string, Place | Error>) {
   const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-    const { name } = JSON.parse(String(init?.body)).variables;
-    const match = places[name];
+    const { query, variables } = JSON.parse(String(init?.body));
+    const all = Object.values(places).filter((p): p is Place => !(p instanceof Error));
+    if (query.includes("searchPlaces")) {
+      const typed = String(variables.query).toLowerCase();
+      return Response.json({
+        data: { searchPlaces: all.filter((p) => p.location.name.toLowerCase().includes(typed)).map((p) => p.location) },
+      });
+    }
+    const match = variables.id ? all.find((p) => p.location.id === variables.id) : places[variables.name];
     if (match instanceof Error) return Response.json({ errors: [{ message: match.message }] });
     return Response.json({ data: { place: match ?? null } });
   });
@@ -86,14 +96,18 @@ function stubApi(places: Record<string, Place | Error>) {
   return fetchMock;
 }
 
+const searchBox = () => screen.getByRole("combobox", { name: "City or town" });
+
+/** Types a name and presses Enter before any suggestions arrive, so it's looked up by name. */
 function searchFor(city: string) {
-  fireEvent.change(screen.getByLabelText("City or town"), { target: { value: city } });
-  fireEvent.submit(screen.getByRole("search"));
+  fireEvent.change(searchBox(), { target: { value: city } });
+  fireEvent.keyDown(searchBox(), { key: "Enter" });
 }
 
 const savePlaces = (...queries: string[]) =>
   localStorage.setItem(
     "weather-activity-ranker:places",
+    // Older saved entries have a name to look up instead of an id, which must keep working.
     JSON.stringify({ places: queries.map((q) => ({ query: q, label: `${q}, South Africa` })), selected: 0 }),
   );
 
@@ -109,8 +123,66 @@ it("adds a searched place to the list and shows its weather", async () => {
   expect(within(hero).getByText("H:27° L:16°")).toBeTruthy();
   expect(screen.getByText("Rain expected around 11:00. Wind gusts are up to 34 km/h.")).toBeTruthy();
   expect(JSON.parse(localStorage.getItem("weather-activity-ranker:places")!).places).toEqual([
-    { query: "Johannesburg", label: "Johannesburg, South Africa" },
+    { id: "993800", label: "Johannesburg, Gauteng, South Africa" },
   ]);
+});
+
+it("suggests places as you type and opens the exact one picked", async () => {
+  const fetchMock = stubApi({ Johannesburg: johannesburg, Durban: durban });
+  render(<App />);
+  fireEvent.focus(searchBox());
+  fireEvent.change(searchBox(), { target: { value: "dur" } });
+
+  const option = await screen.findByRole("option", { name: /Durban/ });
+  expect(within(option).getByText("KwaZulu-Natal, South Africa")).toBeTruthy();
+  // The typed part of the name is highlighted.
+  expect(option.querySelector("mark")?.textContent).toBe("Dur");
+  expect(searchBox().getAttribute("aria-expanded")).toBe("true");
+
+  fireEvent.click(option);
+  expect(await screen.findByRole("heading", { level: 1, name: "Durban" })).toBeTruthy();
+  const placeCall = fetchMock.mock.calls.map((c) => JSON.parse(String(c[1]?.body))).find((b) => b.query.includes("query Place("));
+  expect(placeCall.variables).toEqual({ id: "1007311" });
+});
+
+it("picks a suggestion with the arrow keys and Enter", async () => {
+  stubApi({ Johannesburg: johannesburg, Durban: durban });
+  render(<App />);
+  fireEvent.focus(searchBox());
+  fireEvent.change(searchBox(), { target: { value: "an" } });
+  await screen.findByRole("option", { name: /Durban/ });
+
+  fireEvent.keyDown(searchBox(), { key: "ArrowDown" });
+  fireEvent.keyDown(searchBox(), { key: "ArrowDown" });
+  const active = screen.getByRole("option", { selected: true });
+  expect(searchBox().getAttribute("aria-activedescendant")).toBe(active.id);
+  expect(active.textContent).toContain("Durban");
+
+  fireEvent.keyDown(searchBox(), { key: "Enter" });
+  expect(await screen.findByRole("heading", { level: 1, name: "Durban" })).toBeTruthy();
+});
+
+it("offers recent searches when the box is empty", async () => {
+  stubApi({ Durban: durban });
+  render(<App />);
+  fireEvent.focus(searchBox());
+  fireEvent.change(searchBox(), { target: { value: "dur" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Durban/ }));
+  await screen.findByRole("heading", { level: 1, name: "Durban" });
+
+  fireEvent.focus(searchBox());
+  const recent = screen.getByRole("listbox", { name: "Recent searches" });
+  expect(within(recent).getByRole("option", { name: /Durban/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  expect(screen.queryByRole("listbox", { name: "Recent searches" })).toBeNull();
+});
+
+it("says so when nothing matches what's typed", async () => {
+  stubApi({ Durban: durban });
+  render(<App />);
+  fireEvent.focus(searchBox());
+  fireEvent.change(searchBox(), { target: { value: "zzz" } });
+  expect(await screen.findByText('No places match "zzz".')).toBeTruthy();
 });
 
 it("fills the detail tiles", async () => {

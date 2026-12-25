@@ -62,8 +62,19 @@ export interface RankedActivity {
   days: DayScore[];
 }
 
+export interface PlaceLocation {
+  id: string | null;
+  name: string;
+  region: string | null;
+  country: string | null;
+  countryCode: string | null;
+}
+
+/** How to ask for a place: an id picks exactly one, a name takes the best match. */
+export type PlaceRef = { id: string } | { name: string };
+
 export interface Place {
-  location: { name: string; region: string | null; country: string | null };
+  location: PlaceLocation;
   utcOffsetSeconds: number;
   current: CurrentConditions;
   hourly: HourForecast[];
@@ -80,9 +91,9 @@ export interface PlaceSummary {
 }
 
 const PLACE_QUERY = `
-  query Place($name: String!) {
-    place(name: $name) {
-      location { name region country }
+  query Place($name: String, $id: ID) {
+    place(name: $name, id: $id) {
+      location { id name region country countryCode }
       utcOffsetSeconds
       current {
         temperatureC feelsLikeC humidity windKmh windDirectionDeg windGustKmh
@@ -101,9 +112,9 @@ const PLACE_QUERY = `
 // The list only needs a few fields, and GraphQL lets it ask for just those.
 // The server's field resolvers then skip the hourly data and the ranking.
 const SUMMARY_QUERY = `
-  query PlaceSummary($name: String!) {
-    place(name: $name) {
-      location { name region country }
+  query PlaceSummary($name: String, $id: ID) {
+    place(name: $name, id: $id) {
+      location { id name region country countryCode }
       utcOffsetSeconds
       current { temperatureC condition isDay }
       daily { tempMaxC tempMinC sunrise sunset }
@@ -111,24 +122,35 @@ const SUMMARY_QUERY = `
   }
 `;
 
+const SEARCH_QUERY = `
+  query SearchPlaces($query: String!) {
+    searchPlaces(query: $query, limit: 6) { id name region country countryCode }
+  }
+`;
+
 /** Returns null when no place matches. Throws an Error with a message fit to show. */
-export function fetchPlace(name: string, signal?: AbortSignal): Promise<Place | null> {
-  return request<Place>(PLACE_QUERY, name, signal);
+export async function fetchPlace(ref: PlaceRef, signal?: AbortSignal): Promise<Place | null> {
+  return (await request<{ place: Place | null }>(PLACE_QUERY, ref, signal)).place;
 }
 
-export function fetchPlaceSummary(name: string, signal?: AbortSignal): Promise<PlaceSummary | null> {
-  return request<PlaceSummary>(SUMMARY_QUERY, name, signal);
+export async function fetchPlaceSummary(ref: PlaceRef, signal?: AbortSignal): Promise<PlaceSummary | null> {
+  return (await request<{ place: PlaceSummary | null }>(SUMMARY_QUERY, ref, signal)).place;
 }
 
-async function request<T>(query: string, name: string, signal?: AbortSignal): Promise<T | null> {
+/** Up to six suggestions for what's been typed so far. */
+export async function searchPlaces(query: string, signal?: AbortSignal): Promise<PlaceLocation[]> {
+  return (await request<{ searchPlaces: PlaceLocation[] }>(SEARCH_QUERY, { query }, signal)).searchPlaces ?? [];
+}
+
+async function request<T>(query: string, variables: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch("/graphql", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ query, variables: { name } }),
+    body: JSON.stringify({ query, variables }),
     signal,
   });
   const body = await response.json().catch(() => null);
   if (body?.errors?.length) throw new Error(body.errors[0].message);
   if (!response.ok || !body?.data) throw new Error("Couldn't reach the server. Is it running?");
-  return body.data.place;
+  return body.data;
 }

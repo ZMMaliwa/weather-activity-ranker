@@ -43,17 +43,19 @@ React client ──GraphQL──▶ resolvers ──▶ PlaceService ──▶ W
 
 | Folder in `client/src` | What it does |
 | --- | --- |
-| `api` | The two GraphQL queries (a full one for the selected place, a small one for list cards) and their types |
-| `state` | Saved places in `localStorage`, loading and caching a place, search, and list-card summaries |
+| `api` | The GraphQL queries (the selected place, a small one for list cards, and search suggestions) and their types |
+| `state` | Saved places and recent searches in `localStorage`, loading and caching a place, suggestions, and list-card summaries |
 | `components` | Everything on screen: the sky, hero, hourly, 7-day, activities, detail tiles, places list and toolbar |
 | `sky.ts`, `skyPalette.ts` | Works out the scene (time of day plus weather) and its colours |
 | `details.ts`, `format.ts` | Pure helpers for tile sentences, compass points, temperature colours and dates, kept out of the components |
 
 ### Technical choices
 
-- **One `place` query with field resolvers.** `place(name)` only does the geocoding. `current`, `hourly`, `daily` and `activities` each load their own data when they're asked for, so a client that only wants the ranking never triggers the OpenWeather call. The forecast is cached and in-flight requests are shared, so asking for `hourly`, `daily` and `activities` together still costs one Open-Meteo call. There's a test that counts the calls.
+- **Suggestions, then an exact id.** `searchPlaces(query)` returns up to six matches for a partial name, and `place(id:)` loads exactly the one picked, so London, Ontario is as easy to reach as London, England. `place(name:)` still works and takes the best match, for typing a name and pressing Enter.
+- **One `place` query with field resolvers.** `place` itself only does the geocoding. `current`, `hourly`, `daily` and `activities` each load their own data when they're asked for, so a client that only wants the ranking never triggers the OpenWeather call. The forecast is cached and in-flight requests are shared, so asking for `hourly`, `daily` and `activities` together still costs one Open-Meteo call. There's a test that counts the calls.
 - **Providers sit behind interfaces.** Only `openMeteo.ts` and `openWeather.ts` know what those APIs return. Weather codes from both are mapped to one small `Condition` type, so the client never sees WMO codes or OpenWeather ids.
 - **OpenWeather only does the "right now" reading.** Its free tier has no 7-day daily forecast and no wave data, so it couldn't drive the ranking. It's used where it adds something and is easy to switch off.
+- **One retry for flaky upstreams.** Open-Meteo sometimes leaves a request hanging, so a timeout, network error or 5xx gets one more try with a longer timeout. A 4xx doesn't, because it won't change.
 - **Fallbacks rather than failures.** If the marine API fails, surfing shows as "not available" and the other three are still ranked. If OpenWeather fails, the current reading from the already-cached forecast is used instead.
 - **Scorers are separate and pure.** They need no network or mocks to test, and each can change without touching the others. A new activity needs a scorer, an entry in `scoring/index.ts`, a value in the GraphQL enum and a label in the client.
 - **Ranking happens on the server.** Any other client gets the same results.
@@ -76,13 +78,15 @@ The thresholds are sensible guesses, not values checked with skiers or surfers.
 
 The app is modelled on the iPhone Weather app.
 
+- **Search with suggestions.** Matches appear as you type, with a flag, the region and country, and the typed letters in bold. Arrow keys and Enter pick one, and Escape clears. An empty search box shows your recent searches. On desktop, ⌘K, Ctrl+K or `/` jumps to the search box; on a phone, Cancel appears beside it, as on iOS.
+- **Loading.** While a place loads, grey placeholder cards in the shape of the screen shimmer, so nothing jumps when the data arrives.
 - **Saved places.** Search adds a place to your list (only after the API confirms it exists), and the list is kept in `localStorage`. Each card shows the place's local time, condition, temperature and high and low, on its own sky colours. Edit mode removes places. On a phone you swipe left and right between places, or tap the page dots in the bottom toolbar. The list button opens the full-screen list.
 - **Hero.** City, a big thin temperature, condition, "H: L:" and the week's verdict in the centre. Once it scrolls away, a compact "Tokyo · 6° | Fog" header stays pinned under a frosted strip.
 - **Hourly forecast.** A summary line ("Rain expected around 15:00. Wind gusts are up to 45 km/h."), then the next 24 hours with rain chance under the icons. Sunrise and sunset are slotted in where they fall.
 - **7-day forecast.** Each day's low-to-high bar sits on one scale for the week and is coloured by temperature, from blue to red. Today's bar has a dot for the current temperature.
 - **Detail tiles.** UV index with a scale and "use sun protection until…", a sunset tile with the sun on a day-long curve, wind with a compass, precipitation today and when it's next expected, feels like, humidity with dew point, visibility, and a pressure gauge.
 - **What the week is good for comes first**, because it's the point of the app. A verdict pill in the hero ("Great week for surfing", or "Best spent indoors this week" when indoor sightseeing wins) links down to it. It's the first card, brighter than the rest and full width on desktop. The top pick gets large type, a score ring and its day-by-day scores with the best day highlighted. The other activities follow in ranked order, and each one opens to show its days.
-- **Backgrounds.** Apple's own Weather backgrounds are its artwork and can't be reused, so the sky here imitates their style rather than copying them. Like the real app, it moves: clouds drift, rain and snow fall, and lightning flashes.
+- **Backgrounds.** Apple's own Weather backgrounds are its artwork and can't be reused, so the sky here imitates their style rather than copying them. Clouds stay where they are, with only a slight sway, while rain and snow fall and lightning flashes.
 - **The sky shows both the weather and the time of day.** `sky.ts` works out dawn, day, dusk or night from the place's own clock and today's sunrise and sunset, then combines that with the current condition. It gets deep gradients, soft clouds at three depths, rain in depth with drops landing on the "glass", out-of-focus snowflakes, stars and a moon at night, a low warm sun at dawn and dusk, and lightning that lights the clouds. The scene logic is a pure function with tests; `SkyBackdrop` only draws it. Animations stop if the device asks for reduced motion.
 - **Local time comes from the place, not the browser.** The API returns the place's UTC offset, so Tokyo shows Tokyo's evening sky wherever you are, and the clock ticks once a minute.
 - **Desktop has the same features in a different layout**, like the Mac and iPad app: the list becomes a permanent sidebar, the hero sits above a four-column grid, the 7-day list and the activities sit side by side, and the tiles fill in below. The toolbar and swiping are phone-only. This is all CSS, with one set of components.
@@ -93,7 +97,7 @@ The app is modelled on the iPhone Weather app.
 
 ### Scaling
 
-Forecasts are cached in memory for 30 minutes, current readings for 10 minutes and locations for 24 hours, and identical requests at the same moment share one upstream call. With several server instances I'd move that cache to Redis behind the same provider interfaces, and add rate limiting in front of the API, mainly to protect the OpenWeather quota.
+Forecasts are cached in memory for 30 minutes, current readings for 10 minutes, and locations and search suggestions for 24 hours, and identical requests at the same moment share one upstream call. With several server instances I'd move that cache to Redis behind the same provider interfaces, and add rate limiting in front of the API, mainly to protect the OpenWeather quota.
 
 ## How AI assisted
 
@@ -110,7 +114,6 @@ The tests, type checks and build pass. They use sample weather responses, not li
 | Left out | Why | What I'd do next |
 | --- | --- | --- |
 | Checking for actual ski slopes or surf beaches | Open-Meteo only provides weather, so a snowy city with no slopes can still score for skiing | Add a places data source and use it to filter activities |
-| Choosing between places with the same name | The top match is used, and its region and country are shown | Search-as-you-type with a list of matches |
 | Current location, air quality, moon phase, weather alerts, maps | Each needs another API or browser permission, for little gain against the brief | Add them as extra fields on `Place`; the field resolvers make that cheap |
 | Reordering saved places, and the swipe animation between them | The swipe switches places but doesn't slide; reordering needs drag and drop | A small carousel with pointer events, and drag handles in edit mode |
 | Tests against the live APIs | Slow and unreliable in a normal test run | A small scheduled check that the response formats haven't changed |
@@ -122,6 +125,7 @@ Shortcuts taken:
 - **API responses are only lightly checked.** I'd validate them with a schema library such as Zod, especially for OpenWeather, where a format change would currently be caught only by the fallback.
 - **Scoring uses daily figures**, so a wet night counts the same as a wet afternoon. The hourly data is already there, so I'd score daylight hours only.
 - **The fallback logs a warning on every failed OpenWeather call.** With a bad key that gets noisy. I'd add a circuit breaker that stops trying for a few minutes.
+- **Suggestions don't tell apart places with the same name in the same region.** The geocoder has a district field that would separate the three Butterwicks in England, but they're rare enough that I left it out.
 - **Rain and snow are a few hundred animated DOM elements.** That's fine on modern phones, but a `<canvas>` would be cheaper on low-end devices.
 - **The screen clears while a place loads for the first time.** Places already seen come from a 10-minute client cache, so switching back is instant. For new ones I'd keep the previous place on screen with a loading indicator.
 - **Logging is just `console`.** I'd use structured logs with request IDs.

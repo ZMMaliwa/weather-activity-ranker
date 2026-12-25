@@ -1,19 +1,23 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import type { PlaceLocation } from "../api/place.ts";
 import { conditionLabel, degrees } from "../format.ts";
 import { localMinutes, sceneAt } from "../sky.ts";
 import { skyGradient } from "../skyPalette.ts";
-import type { SavedPlace } from "../state/savedPlaces.ts";
+import { refOf, type SavedPlace } from "../state/savedPlaces.ts";
 import { usePlaceSummary } from "../state/usePlaceSummary.ts";
 import type { SearchStatus } from "../state/useSearch.ts";
 import { clock } from "./Hero.tsx";
-import { SearchIcon } from "./Icons.tsx";
+import { PlaceSearch } from "./PlaceSearch.tsx";
 
 interface Props {
   places: SavedPlace[];
   selectedIndex: number;
   open: boolean;
   search: SearchStatus;
-  onSearch: (query: string) => void;
+  recent: PlaceLocation[];
+  onPick: (place: PlaceLocation) => void;
+  onSubmitText: (text: string) => void;
+  onClearRecent: () => void;
   onSelect: (index: number) => void;
   onRemove: (label: string) => void;
   onClose: () => void;
@@ -23,14 +27,9 @@ interface Props {
  * The list of saved places with a search box. On a phone it's a full screen you
  * open from the toolbar; on a desktop it's a sidebar that's always there.
  */
-export function LocationsPanel({ places, selectedIndex, open, search, onSearch, onSelect, onRemove, onClose }: Props) {
-  const [query, setQuery] = useState("");
+export function LocationsPanel(props: Props) {
+  const { places, selectedIndex, open, search, onSelect, onRemove, onClose } = props;
   const [editing, setEditing] = useState(false);
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (query.trim()) onSearch(query.trim());
-  }
 
   return (
     <aside className={`locations ${open ? "open" : ""}`} aria-label="Saved places">
@@ -43,26 +42,17 @@ export function LocationsPanel({ places, selectedIndex, open, search, onSearch, 
         )}
       </header>
 
-      <form className="search" role="search" onSubmit={submit}>
-        <label htmlFor="city" className="visually-hidden">
-          City or town
-        </label>
-        <SearchIcon />
-        <input
-          id="city"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search for a city or town"
-          maxLength={100}
-          autoComplete="off"
-          required
-        />
-        <button className="visually-hidden">Search</button>
-      </form>
+      <PlaceSearch
+        recent={props.recent}
+        busy={search.status === "searching"}
+        onPick={props.onPick}
+        onSubmitText={props.onSubmitText}
+        onClearRecent={props.onClearRecent}
+      />
 
       <div aria-live="polite" className="search-status">
-        {search.status === "searching" && <p>Looking up {search.query}…</p>}
-        {search.status === "notFound" && <p>No place found called "{search.query}". Check the spelling?</p>}
+        {search.status === "searching" && <p>Loading {search.label}…</p>}
+        {search.status === "notFound" && <p>No place found called "{search.label}". Check the spelling?</p>}
         {search.status === "error" && <p className="error">{search.message}</p>}
       </div>
 
@@ -99,7 +89,7 @@ export function LocationsPanel({ places, selectedIndex, open, search, onSearch, 
 }
 
 function LocationCard({ place, selected, onSelect }: { place: SavedPlace; selected: boolean; onSelect: () => void }) {
-  const summary = usePlaceSummary(place.query);
+  const summary = usePlaceSummary(refOf(place));
   const today = summary?.daily[0];
   const background = summary
     ? skyGradient(sceneAt(summary.current, today, summary.utcOffsetSeconds))
@@ -115,7 +105,7 @@ function LocationCard({ place, selected, onSelect }: { place: SavedPlace; select
     >
       <span className="location-card-top">
         <span>
-          <span className="location-card-name">{summary?.location.name ?? place.label}</span>
+          <span className="location-card-name">{summary?.location.name ?? place.label.split(",")[0]}</span>
           <span className="location-card-time">
             {summary ? clock(localMinutes(summary.utcOffsetSeconds)) : " "}
           </span>

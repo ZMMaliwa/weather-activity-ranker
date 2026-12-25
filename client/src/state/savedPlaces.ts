@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
+import type { PlaceRef } from "../api/place.ts";
 
 export interface SavedPlace {
-  /** What to send to the API to load it again. */
-  query: string;
   /** "Cape Town, South Africa", used to spot duplicates and as a React key. */
   label: string;
+  /** The geocoder's id, which loads exactly this place. Older entries may not have one. */
+  id?: string;
+  /** A name to look up, for entries saved without an id. */
+  query?: string;
+}
+
+export function refOf(place: SavedPlace): PlaceRef {
+  return place.id ? { id: place.id } : { name: place.query ?? place.label };
+}
+
+/** A stable string for caches and effect dependencies. */
+export function keyOf(ref: PlaceRef): string {
+  return "id" in ref ? `id:${ref.id}` : `name:${ref.name.toLowerCase()}`;
 }
 
 const STORAGE_KEY = "weather-activity-ranker:places";
@@ -15,7 +27,8 @@ function load(): { places: SavedPlace[]; selected: number } {
     if (Array.isArray(stored?.places)) {
       const places = stored.places.filter(
         (p: unknown): p is SavedPlace =>
-          typeof (p as SavedPlace)?.query === "string" && typeof (p as SavedPlace)?.label === "string",
+          typeof (p as SavedPlace)?.label === "string" &&
+          (typeof (p as SavedPlace).id === "string" || typeof (p as SavedPlace).query === "string"),
       );
       const selected = Math.min(Math.max(Number(stored.selected) || 0, 0), Math.max(places.length - 1, 0));
       return { places, selected };
@@ -67,5 +80,6 @@ export function useSavedPlaces() {
 }
 
 export function labelFor(location: { name: string; region: string | null; country: string | null }): string {
-  return [location.name, location.country].filter(Boolean).join(", ");
+  // The region keeps London, England and London, Ontario apart.
+  return [location.name, location.region, location.country].filter(Boolean).join(", ");
 }

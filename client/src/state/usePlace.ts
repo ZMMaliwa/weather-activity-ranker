@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { fetchPlace, type Place } from "../api/place.ts";
+import { fetchPlace, type Place, type PlaceRef } from "../api/place.ts";
+import { keyOf } from "./savedPlaces.ts";
 
 export type PlaceState =
   | { status: "idle" }
@@ -16,8 +17,11 @@ const FRESH_FOR_MS = 10 * 60 * 1000;
  */
 const cache = new Map<string, { place: Place; at: number }>();
 
-export function rememberPlace(query: string, place: Place) {
-  cache.set(query, { place, at: Date.now() });
+export function rememberPlace(ref: PlaceRef, place: Place) {
+  const entry = { place, at: Date.now() };
+  cache.set(keyOf(ref), entry);
+  // A name search can be found again by its id, too.
+  if (place.location.id) cache.set(keyOf({ id: place.location.id }), entry);
 }
 
 /** For tests, which share this module between cases. */
@@ -25,15 +29,16 @@ export function forgetPlaces() {
   cache.clear();
 }
 
-export function usePlace(query: string | null): PlaceState {
+export function usePlace(ref: PlaceRef | null): PlaceState {
   const [state, setState] = useState<PlaceState>({ status: "idle" });
+  const key = ref ? keyOf(ref) : null;
 
   useEffect(() => {
-    if (!query) {
+    if (!ref || !key) {
       setState({ status: "idle" });
       return;
     }
-    const cached = cache.get(query);
+    const cached = cache.get(key);
     if (cached && Date.now() - cached.at < FRESH_FOR_MS) {
       setState({ status: "success", place: cached.place });
       return;
@@ -41,11 +46,11 @@ export function usePlace(query: string | null): PlaceState {
     // Cancel on change, so a slow old answer can't replace a newer one.
     const controller = new AbortController();
     setState({ status: "loading" });
-    fetchPlace(query, controller.signal)
+    fetchPlace(ref, controller.signal)
       .then((place) => {
         if (controller.signal.aborted) return;
         if (!place) return setState({ status: "notFound" });
-        rememberPlace(query, place);
+        rememberPlace(ref, place);
         setState({ status: "success", place });
       })
       .catch((error: unknown) => {
@@ -53,7 +58,8 @@ export function usePlace(query: string | null): PlaceState {
         setState({ status: "error", message: error instanceof Error ? error.message : "Something went wrong." });
       });
     return () => controller.abort();
-  }, [query]);
+    // The key captures everything about ref that matters, so ref itself is left out.
+  }, [key]);
 
   return state;
 }

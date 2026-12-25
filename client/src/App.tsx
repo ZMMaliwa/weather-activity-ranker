@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
-import type { Place } from "./api/place.ts";
+import type { Place, PlaceLocation } from "./api/place.ts";
 import { BottomBar } from "./components/BottomBar.tsx";
 import { LocationsPanel } from "./components/LocationsPanel.tsx";
 import { SkyBackdrop } from "./components/SkyBackdrop.tsx";
+import { WeatherSkeleton } from "./components/WeatherSkeleton.tsx";
 import { WeatherView } from "./components/WeatherView.tsx";
 import { phaseOf, sceneFor } from "./sky.ts";
-import { labelFor, useSavedPlaces } from "./state/savedPlaces.ts";
+import { addRecent, clearRecent, loadRecent } from "./state/recentSearches.ts";
+import { labelFor, refOf, useSavedPlaces } from "./state/savedPlaces.ts";
 import { usePlace } from "./state/usePlace.ts";
 import { useSearch } from "./state/useSearch.ts";
 import { useLocalClock } from "./useLocalClock.ts";
@@ -30,17 +32,26 @@ export function App() {
   const saved = useSavedPlaces();
   const { add, select } = saved;
   const [listOpen, setListOpen] = useState(saved.places.length === 0);
-  const state = usePlace(saved.selected?.query ?? null);
+  const state = usePlace(saved.selected ? refOf(saved.selected) : null);
   const place = state.status === "success" ? state.place : null;
+  const [recent, setRecent] = useState(loadRecent);
 
   const onFound = useCallback(
-    (query: string, found: Place) => {
-      add({ query, label: labelFor(found.location) });
+    ({ location }: Place) => {
+      add({
+        label: labelFor(location),
+        ...(location.id ? { id: location.id } : { query: location.name }),
+      });
       setListOpen(false);
     },
     [add],
   );
-  const { status: searchStatus, search } = useSearch(onFound);
+  const { status: searchStatus, open: openPlace } = useSearch(onFound);
+
+  const onPick = (picked: PlaceLocation) => {
+    setRecent(addRecent(picked));
+    void openPlace(picked.id ? { id: picked.id } : { name: picked.name }, picked.name);
+  };
 
   // With nothing saved there's nothing to show but the list.
   useEffect(() => {
@@ -87,7 +98,10 @@ export function App() {
           selectedIndex={saved.selectedIndex}
           open={listOpen}
           search={searchStatus}
-          onSearch={search}
+          recent={recent}
+          onPick={onPick}
+          onSubmitText={(text) => void openPlace({ name: text }, text)}
+          onClearRecent={() => setRecent(clearRecent())}
           onSelect={select}
           onRemove={saved.remove}
           onClose={() => setListOpen(false)}
@@ -110,9 +124,10 @@ export function App() {
             </section>
           )}
           {state.status === "loading" && (
-            <p className="status">
-              <span className="spinner" aria-hidden="true" /> Checking the forecast…
-            </p>
+            <>
+              <p className="visually-hidden">Checking the forecast…</p>
+              <WeatherSkeleton />
+            </>
           )}
           {state.status === "notFound" && <p className="status">That place can't be found any more.</p>}
           {state.status === "error" && <p className="status error">{state.message}</p>}
