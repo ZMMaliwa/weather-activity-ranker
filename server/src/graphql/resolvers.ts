@@ -1,29 +1,50 @@
 import { GraphQLError } from "graphql";
-import type { RankingService } from "../ranking/rankingService.ts";
-import { WeatherProviderError } from "../weather/types.ts";
+import type { PlaceService } from "../place/placeService.ts";
+import { WeatherProviderError, type Location } from "../weather/types.ts";
 
-const MAX_CITY_LENGTH = 100;
+const MAX_NAME_LENGTH = 100;
 
-export function createResolvers(service: RankingService) {
+/** What the place resolver hands to the field resolvers below it. */
+interface PlaceParent {
+  location: Location;
+}
+
+export function createResolvers(service: PlaceService) {
   return {
     Query: {
-      async cityRanking(_parent: unknown, args: { city: string }) {
-        const city = args.city.trim();
-        if (!city || city.length > MAX_CITY_LENGTH) {
+      async place(_parent: unknown, args: { name: string }): Promise<PlaceParent | null> {
+        const name = args.name.trim();
+        if (!name || name.length > MAX_NAME_LENGTH) {
           throw new GraphQLError("Enter a city or town name.", {
             extensions: { code: "BAD_USER_INPUT" },
           });
         }
-        try {
-          return await service.rankCity(city);
-        } catch (error) {
-          if (!(error instanceof WeatherProviderError)) throw error;
-          console.error(error);
-          throw new GraphQLError("The weather service isn't responding. Try again shortly.", {
-            extensions: { code: "WEATHER_UNAVAILABLE" },
-          });
-        }
+        const location = await upstream(() => service.findPlace(name));
+        return location && { location };
       },
     },
+    // Each field fetches only what it needs, so a client asking for just the
+    // ranking never pays for the current-conditions call.
+    Place: {
+      current: ({ location }: PlaceParent) => upstream(() => service.current(location)),
+      hourly: async ({ location }: PlaceParent) =>
+        (await upstream(() => service.forecast(location))).hours,
+      daily: async ({ location }: PlaceParent) =>
+        (await upstream(() => service.forecast(location))).days,
+      activities: ({ location }: PlaceParent) => upstream(() => service.rankActivities(location)),
+    },
   };
+}
+
+/** Turns provider failures into a friendly error without leaking upstream details. */
+async function upstream<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load();
+  } catch (error) {
+    if (!(error instanceof WeatherProviderError)) throw error;
+    console.error(error);
+    throw new GraphQLError("The weather service isn't responding. Try again shortly.", {
+      extensions: { code: "WEATHER_UNAVAILABLE" },
+    });
+  }
 }
