@@ -15,7 +15,8 @@ export class CachedWeatherProvider implements WeatherProvider {
   constructor(private readonly inner: WeatherProvider) {}
 
   findLocation(name: string) {
-    return this.locations.getOrLoad(name.toLowerCase(), () => this.inner.findLocation(name));
+    // Prefixed so no name can ever share a key with an id lookup (a search for "id:123").
+    return this.locations.getOrLoad(`name:${name.toLowerCase()}`, () => this.inner.findLocation(name));
   }
 
   searchLocations(query: string, limit: number) {
