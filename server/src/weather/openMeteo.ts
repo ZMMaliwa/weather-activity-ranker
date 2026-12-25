@@ -37,6 +37,12 @@ interface ForecastResponse {
     relative_humidity_2m: number;
     weather_code: number;
     wind_speed_10m: number;
+    wind_direction_10m: number | null;
+    wind_gusts_10m: number | null;
+    dew_point_2m: number | null;
+    pressure_msl: number | null;
+    visibility: number | null;
+    uv_index: number | null;
     is_day: number;
   };
   daily: {
@@ -58,6 +64,7 @@ interface ForecastResponse {
     temperature_2m: Series;
     weather_code: Series;
     precipitation_probability: Series;
+    uv_index: Series;
     is_day: Series;
     snow_depth: Series;
   };
@@ -95,7 +102,8 @@ export class OpenMeteoProvider implements WeatherProvider {
       getJson<ForecastResponse>(this.fetchFn, FORECAST_URL, {
         ...common,
         current:
-          "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day",
+          "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m," +
+          "wind_direction_10m,wind_gusts_10m,dew_point_2m,pressure_msl,visibility,uv_index,is_day",
         daily: [
           "weather_code",
           "temperature_2m_max",
@@ -109,7 +117,7 @@ export class OpenMeteoProvider implements WeatherProvider {
           "sunrise",
           "sunset",
         ].join(","),
-        hourly: "temperature_2m,weather_code,precipitation_probability,is_day,snow_depth",
+        hourly: "temperature_2m,weather_code,precipitation_probability,uv_index,is_day,snow_depth",
       }),
       this.getWaves(common),
     ]);
@@ -126,6 +134,12 @@ export class OpenMeteoProvider implements WeatherProvider {
         feelsLikeC: current.apparent_temperature,
         humidity: current.relative_humidity_2m,
         windKmh: current.wind_speed_10m,
+        windDirectionDeg: current.wind_direction_10m ?? null,
+        windGustKmh: current.wind_gusts_10m ?? null,
+        dewPointC: current.dew_point_2m ?? null,
+        pressureHpa: current.pressure_msl ?? null,
+        visibilityKm: current.visibility == null ? null : current.visibility / 1000,
+        uvIndex: current.uv_index ?? null,
         condition: conditionFromWmo(current.weather_code),
         isDay: current.is_day === 1,
         source: "Open-Meteo",
@@ -190,6 +204,7 @@ function toHours({ hourly }: ForecastResponse, now: string): HourWeather[] {
       temperatureC,
       condition: conditionFromWmo(hourly.weather_code[i] ?? 0),
       precipitationChance: hourly.precipitation_probability[i] ?? null,
+      uvIndex: hourly.uv_index?.[i] ?? null,
       isDay: hourly.is_day[i] === 1,
     });
   });

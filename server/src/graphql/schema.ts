@@ -31,6 +31,13 @@ export const typeDefs = `#graphql
     "Relative humidity, 0-100"
     humidity: Int!
     windKmh: Float!
+    "Where the wind blows from, 0-360 with 0 as north"
+    windDirectionDeg: Float
+    windGustKmh: Float
+    dewPointC: Float
+    pressureHpa: Float
+    visibilityKm: Float
+    uvIndex: Float
     condition: Condition!
     isDay: Boolean!
     "Which service supplied the reading"
@@ -44,6 +51,7 @@ export const typeDefs = `#graphql
     condition: Condition!
     "0-100"
     precipitationChance: Int
+    uvIndex: Float
     isDay: Boolean!
   }
 

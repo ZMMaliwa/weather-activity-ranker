@@ -26,6 +26,12 @@ const forecast = {
     relative_humidity_2m: 70,
     weather_code: 2,
     wind_speed_10m: 12,
+    wind_direction_10m: 90,
+    wind_gusts_10m: 25,
+    dew_point_2m: 18,
+    pressure_msl: 1013,
+    visibility: 24000,
+    uv_index: 5,
     is_day: 1,
   },
   daily: {
@@ -47,6 +53,7 @@ const forecast = {
     temperature_2m: everyHour(22),
     weather_code: everyHour(61),
     precipitation_probability: everyHour(40),
+    uv_index: everyHour(3),
     is_day: everyHour(1),
     snow_depth: everyHour(0),
   },
@@ -57,8 +64,8 @@ const PLACE_QUERY = `query ($name: String!) {
   place(name: $name) {
     location { name region }
     utcOffsetSeconds
-    current { temperatureC condition isDay source }
-    hourly { time condition precipitationChance }
+    current { temperatureC condition isDay source windDirectionDeg dewPointC visibilityKm }
+    hourly { time condition precipitationChance uvIndex }
     daily { date condition tempMaxC sunrise }
     activities { activity averageScore days { date score } }
   }
@@ -114,12 +121,20 @@ describe("place", () => {
     const { result } = await run("durban", { geocoding, forecast, marine });
     const { current, hourly, daily, utcOffsetSeconds } = result.data.place;
     expect(utcOffsetSeconds).toBe(7200);
-    expect(current).toEqual({ temperatureC: 24.5, condition: "PARTLY_CLOUDY", isDay: true, source: "Open-Meteo" });
+    expect(current).toEqual({
+      temperatureC: 24.5,
+      condition: "PARTLY_CLOUDY",
+      isDay: true,
+      source: "Open-Meteo",
+      windDirectionDeg: 90,
+      dewPointC: 18,
+      visibilityKm: 24,
+    });
     expect(daily).toHaveLength(7);
     expect(daily[0]).toEqual({ date: "2026-01-01", condition: "CLEAR", tempMaxC: 26, sunrise: "2026-01-01T05:00" });
     // Starts at the current hour, not midnight, and covers a full day.
     expect(hourly).toHaveLength(24);
-    expect(hourly[0]).toEqual({ time: "2026-01-01T10:00", condition: "RAIN", precipitationChance: 40 });
+    expect(hourly[0]).toEqual({ time: "2026-01-01T10:00", condition: "RAIN", precipitationChance: 40, uvIndex: 3 });
   });
 
   it("fetches the forecast once however many fields need it", async () => {

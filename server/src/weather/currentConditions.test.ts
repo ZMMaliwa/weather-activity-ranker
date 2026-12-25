@@ -13,8 +13,9 @@ describe("OpenWeatherProvider", () => {
     const fetchFn = vi.fn(async (_url: string) =>
       Response.json({
         weather: [{ id: 501, icon: "10n" }],
-        main: { temp: 14.2, feels_like: 13, humidity: 88 },
-        wind: { speed: 5 },
+        main: { temp: 14.2, feels_like: 13, humidity: 88, pressure: 1012 },
+        wind: { speed: 5, deg: 200, gust: 10 },
+        visibility: 10000,
       }),
     );
     const current = await new OpenWeatherProvider("secret", fetchFn as typeof fetch).getCurrent(capeTown);
@@ -23,6 +24,12 @@ describe("OpenWeatherProvider", () => {
       feelsLikeC: 13,
       humidity: 88,
       windKmh: 18,
+      windDirectionDeg: 200,
+      windGustKmh: 36,
+      dewPointC: null,
+      pressureHpa: 1012,
+      visibilityKm: 10,
+      uvIndex: null,
       condition: "RAIN",
       isDay: false,
       source: "OpenWeather",
@@ -50,11 +57,20 @@ describe("FallbackCurrentProvider", () => {
     expect(await provider.getCurrent(capeTown)).toBe(reading);
   });
 
-  it("doesn't touch the fallback when the primary works", async () => {
-    const fallback = { getCurrent: vi.fn() };
-    const provider = new FallbackCurrentProvider({ getCurrent: async () => reading }, fallback);
-    await provider.getCurrent(capeTown);
-    expect(fallback.getCurrent).not.toHaveBeenCalled();
+  it("prefers the primary's values and fills its gaps from the fallback", async () => {
+    const provider = new FallbackCurrentProvider(
+      { getCurrent: async () => ({ temperatureC: 20, dewPointC: null, source: "primary" }) as CurrentConditions },
+      { getCurrent: async () => ({ temperatureC: 18, dewPointC: 9, source: "backup" }) as CurrentConditions },
+    );
+    expect(await provider.getCurrent(capeTown)).toEqual({ temperatureC: 20, dewPointC: 9, source: "primary" });
+  });
+
+  it("still uses the primary when the fallback fails", async () => {
+    const provider = new FallbackCurrentProvider(
+      { getCurrent: async () => reading },
+      { getCurrent: () => Promise.reject(new Error("down")) },
+    );
+    expect(await provider.getCurrent(capeTown)).toBe(reading);
   });
 });
 

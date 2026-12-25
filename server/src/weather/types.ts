@@ -54,6 +54,7 @@ export interface HourWeather {
   temperatureC: number;
   condition: Condition;
   precipitationChance: number | null;
+  uvIndex: number | null;
   isDay: boolean;
 }
 
@@ -63,6 +64,13 @@ export interface CurrentConditions {
   /** Relative humidity, 0-100. */
   humidity: number;
   windKmh: number;
+  /** Where the wind blows from, 0-360 with 0 as north. The fields below are null when a provider doesn't report them. */
+  windDirectionDeg: number | null;
+  windGustKmh: number | null;
+  dewPointC: number | null;
+  pressureHpa: number | null;
+  visibilityKm: number | null;
+  uvIndex: number | null;
   condition: Condition;
   isDay: boolean;
   /** Who supplied the reading, for attribution. */

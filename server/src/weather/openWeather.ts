@@ -5,9 +5,13 @@ const CURRENT_URL = "https://api.openweathermap.org/data/2.5/weather";
 
 interface CurrentResponse {
   weather: { id: number; icon: string }[];
-  main: { temp: number; feels_like: number; humidity: number };
-  wind: { speed: number };
+  main: { temp: number; feels_like: number; humidity: number; pressure?: number };
+  wind: { speed: number; deg?: number; gust?: number };
+  /** Metres, capped at 10 km. */
+  visibility?: number;
 }
+
+const MS_TO_KMH = 3.6;
 
 /**
  * Live conditions from OpenWeather's free "current weather" endpoint. Its free
@@ -33,7 +37,14 @@ export class OpenWeatherProvider implements CurrentConditionsProvider {
       feelsLikeC: data.main.feels_like,
       humidity: data.main.humidity,
       // Metric units give wind in metres per second.
-      windKmh: data.wind.speed * 3.6,
+      windKmh: data.wind.speed * MS_TO_KMH,
+      windDirectionDeg: data.wind.deg ?? null,
+      windGustKmh: data.wind.gust == null ? null : data.wind.gust * MS_TO_KMH,
+      // The free endpoint has no dew point or UV, so these get filled in from the forecast.
+      dewPointC: null,
+      pressureHpa: data.main.pressure ?? null,
+      visibilityKm: data.visibility == null ? null : data.visibility / 1000,
+      uvIndex: null,
       condition: weather ? conditionFromOpenWeather(weather.id) : "CLEAR",
       // Icons end in "d" or "n", which is simpler than comparing sunrise times.
       isDay: !weather?.icon.endsWith("n"),
