@@ -10,7 +10,9 @@ const coordinates = (location: Location) => `${location.latitude},${location.lon
 export class CachedWeatherProvider implements WeatherProvider {
   private readonly locations = new TtlCache<Location | null>(24 * HOUR);
   private readonly searches = new TtlCache<Location[]>(24 * HOUR);
-  private readonly forecasts = new TtlCache<Forecast>(HOUR / 2);
+  // Short enough that the client's 10-minute reload gets new data, and that
+  // "today" moves on soon after the place's midnight.
+  private readonly forecasts = new TtlCache<Forecast>(10 * MINUTE);
 
   constructor(private readonly inner: WeatherProvider) {}
 
