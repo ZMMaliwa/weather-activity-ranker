@@ -1,11 +1,15 @@
 import { WeatherProviderError } from "./types.ts";
 
-const TIMEOUT_MS = 8_000;
+/** Upstreams occasionally hang, so the first try gives up sooner and the retry gets longer. */
+const ATTEMPT_TIMEOUTS_MS = [5_000, 8_000];
+
+class RetryableError extends Error {}
 
 /**
- * GETs JSON with a timeout. Any failure becomes a WeatherProviderError, so callers
- * only need to handle one error type. The URL is kept out of the message because
- * it can contain an API key.
+ * GETs JSON with a timeout, retrying once on timeouts, network errors and 5xx
+ * responses (but not 4xx, which won't change). Any failure becomes a
+ * WeatherProviderError, so callers only need to handle one error type. The URL
+ * is kept out of the message because it can contain an API key.
  */
 export async function getJson<T>(
   fetchFn: typeof fetch,
@@ -14,11 +18,28 @@ export async function getJson<T>(
 ): Promise<T> {
   const url = `${baseUrl}?${new URLSearchParams(params)}`;
   const host = new URL(baseUrl).host;
+  let lastError: unknown;
+
+  for (const timeout of ATTEMPT_TIMEOUTS_MS) {
+    try {
+      return await attempt<T>(fetchFn, url, host, timeout);
+    } catch (error) {
+      if (!(error instanceof RetryableError)) throw error;
+      lastError = error.cause;
+    }
+  }
+  throw new WeatherProviderError(`Request to ${host} failed`, { cause: lastError });
+}
+
+async function attempt<T>(fetchFn: typeof fetch, url: string, host: string, timeoutMs: number): Promise<T> {
   let response: Response;
   try {
-    response = await fetchFn(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    response = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
   } catch (cause) {
-    throw new WeatherProviderError(`Request to ${host} failed`, { cause });
+    throw new RetryableError("network", { cause });
+  }
+  if (response.status >= 500) {
+    throw new RetryableError("server", { cause: new Error(`${host} responded with HTTP ${response.status}`) });
   }
   if (!response.ok) throw new WeatherProviderError(`${host} responded with HTTP ${response.status}`);
   try {
