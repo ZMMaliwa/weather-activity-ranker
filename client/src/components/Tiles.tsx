@@ -206,7 +206,8 @@ export function PrecipitationTile({ place }: { place: Place }) {
               <span style={{ height: `${Math.max(day.precipitationMm / tallest, 0.06) * 100}%` }} />
             </span>
             <span className="rain-day">
-              <span aria-hidden="true">{i === 0 ? "T" : weekday(day.date).slice(0, 1)}</span>
+              {/* The real day's initial for every bar; today is marked by its highlight, not a letter. */}
+              <span aria-hidden="true">{weekday(day.date).slice(0, 1)}</span>
               <span className="visually-hidden">
                 {i === 0 ? "Today" : weekday(day.date, "long")}: {Math.round(day.precipitationMm)} mm
               </span>
@@ -222,10 +223,12 @@ export function FeelsLikeTile({ place }: { place: Place }) {
   const { temperatureC, feelsLikeC } = place.current;
   const today = place.daily[0];
   const { degrees } = useUnits();
-  // Today's low to high, stretched to fit both readings, with a little room either side.
-  const low = Math.min(today?.tempMinC ?? temperatureC, temperatureC, feelsLikeC) - 2;
-  const high = Math.max(today?.tempMaxC ?? temperatureC, temperatureC, feelsLikeC) + 2;
-  const at = (c: number) => `${((c - low) / (high - low)) * 100}%`;
+  // Today's low to high, stretched to fit both readings. The ends of the bar are
+  // exactly the two labels under it, so the dots sit true against them.
+  const low = Math.min(today?.tempMinC ?? temperatureC, temperatureC, feelsLikeC);
+  const high = Math.max(today?.tempMaxC ?? temperatureC, temperatureC, feelsLikeC);
+  const span = Math.max(high - low, 1);
+  const at = (c: number) => `${((c - low) / span) * 100}%`;
   return (
     <Tile
       title="Feels like"
@@ -243,8 +246,8 @@ export function FeelsLikeTile({ place }: { place: Place }) {
         <span className="scale-dot" style={{ left: at(feelsLikeC) }} />
       </span>
       <span className="scale-legend" aria-hidden="true">
-        <span>{degrees(low + 2)}</span>
-        <span>{degrees(high - 2)}</span>
+        <span>{degrees(low)}</span>
+        <span>{degrees(low + span)}</span>
       </span>
     </Tile>
   );

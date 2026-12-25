@@ -11,6 +11,7 @@ import { addRecent, clearRecent, loadRecent } from "./state/recentSearches.ts";
 import { labelFor, refOf, useSavedPlaces } from "./state/savedPlaces.ts";
 import { usePlace } from "./state/usePlace.ts";
 import { UnitsProvider } from "./state/units.tsx";
+import { useMediaQuery } from "./state/useMediaQuery.ts";
 import { useSearch } from "./state/useSearch.ts";
 import { useLocalClock } from "./useLocalClock.ts";
 
@@ -29,6 +30,9 @@ function previewScene() {
 }
 
 const SWIPE_PX = 60;
+const DRAWER_ID = "saved-places";
+/** Matches the CSS breakpoint below which the list is a drawer rather than a sidebar. */
+const PHONE_QUERY = "(max-width: 899px)";
 
 export function App() {
   const saved = useSavedPlaces();
@@ -60,6 +64,28 @@ export function App() {
     if (saved.places.length === 0) setListOpen(true);
   }, [saved.places.length]);
 
+  // On a phone the open list covers the page like a dialog: focus moves into it,
+  // Escape closes it, the page behind can't be reached, and closing it puts
+  // focus back on the menu button.
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const drawerOpen = isPhone && listOpen && saved.places.length > 0;
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(drawerOpen);
+  useEffect(() => {
+    const drawer = document.getElementById(DRAWER_ID);
+    if (drawerOpen && !wasOpen.current) drawer?.focus();
+    if (!drawerOpen && wasOpen.current && (drawer?.contains(document.activeElement) || document.activeElement === document.body)) {
+      menuButton.current?.focus();
+    }
+    wasOpen.current = drawerOpen;
+  }, [drawerOpen]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setListOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
   // Start each place at the top, like turning a page.
   useEffect(() => {
     window.scrollTo?.({ top: 0 });
@@ -78,7 +104,9 @@ export function App() {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const onTouchStart = (event: TouchEvent) => {
     const touch = event.touches[0];
-    touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+    // Sideways scrollers (the hourly forecast) mark themselves, so scrolling them stays a scroll.
+    const inScroller = event.target instanceof Element && event.target.closest("[data-no-swipe]");
+    touchStart.current = touch && !inScroller ? { x: touch.clientX, y: touch.clientY } : null;
   };
   const onTouchEnd = (event: TouchEvent) => {
     const start = touchStart.current;
@@ -94,6 +122,16 @@ export function App() {
   return (
     <UnitsProvider>
       <SkyBackdrop scene={scene} />
+      {/* First in the page, so Tab goes from the button into the drawer it opens.
+          With nothing saved the list is all there is, so there's nothing to toggle. */}
+      {saved.places.length > 0 && (
+        <MenuButton
+          ref={menuButton}
+          open={listOpen}
+          controls={DRAWER_ID}
+          onToggle={() => setListOpen((open) => !open)}
+        />
+      )}
       <div className="layout">
         {saved.places.length > 0 && listOpen && (
           // Tapping beside the drawer closes it. Phone only; it's hidden on desktop.
@@ -101,6 +139,7 @@ export function App() {
           <div className="scrim" aria-hidden="true" onClick={() => setListOpen(false)} />
         )}
         <LocationsPanel
+          id={DRAWER_ID}
           places={saved.places}
           selectedIndex={saved.selectedIndex}
           open={listOpen}
@@ -116,6 +155,7 @@ export function App() {
 
         <main
           className="weather"
+          inert={drawerOpen}
           aria-live="polite"
           aria-busy={state.status === "loading"}
           onTouchStart={onTouchStart}
@@ -142,8 +182,6 @@ export function App() {
         </main>
       </div>
 
-      {/* With nothing saved the list is all there is, so there's nothing to toggle. */}
-      {saved.places.length > 0 && <MenuButton open={listOpen} onToggle={() => setListOpen((open) => !open)} />}
       {saved.places.length > 0 && !listOpen && (
         <BottomBar places={saved.places} selectedIndex={saved.selectedIndex} onSelect={select} />
       )}

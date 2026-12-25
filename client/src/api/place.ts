@@ -141,8 +141,14 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
   return (await request<{ searchPlaces: PlaceLocation[] }>(SEARCH_QUERY, { query }, signal)).searchPlaces ?? [];
 }
 
+/**
+ * In development Vite proxies /graphql to the API. A production build can point
+ * straight at it instead with VITE_API_URL, e.g. https://api.example.com/graphql.
+ */
+const API_URL = import.meta.env.VITE_API_URL || "/graphql";
+
 async function request<T>(query: string, variables: object, signal?: AbortSignal): Promise<T> {
-  const response = await fetch("/graphql", {
+  const response = await fetch(API_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ query, variables }),

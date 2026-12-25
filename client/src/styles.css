@@ -725,8 +725,8 @@ button { font: inherit; color: inherit; }
   -webkit-backdrop-filter: blur(24px) saturate(1.4);
 }
 .menu-toggle.open { background: rgba(255, 255, 255, 0.14); }
-/* Leave room for the menu button before the list's heading. */
-.locations-header { padding-left: 3.25rem; }
+/* Leave room for the menu button before the list's heading, when there is one. */
+.locations.has-menu .locations-header { padding-left: 3.25rem; }
 
 /* ---------- Desktop: sidebar plus a grid of cards ---------- */
 
@@ -762,7 +762,7 @@ button { font: inherit; color: inherit; }
 
   .bottom-bar { display: none; }
   .menu-toggle { display: none; }
-  .locations-header { padding-left: 0; }
+  .locations.has-menu .locations-header { padding-left: 0; }
   .scrim { display: none; }
   .search-cancel { display: none; }
   .place-search:not(.focused) .search-shortcut { display: inline-block; }

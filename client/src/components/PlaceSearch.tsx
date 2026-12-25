@@ -95,12 +95,19 @@ export function PlaceSearch({ recent, busy, onPick, onSubmitText, onClearRecent 
       });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      const chosen = items[active] ?? (typed ? items[0] : undefined);
+      // While new suggestions load, the list still shows the ones for shorter
+      // text ("Bat" while "Bath" loads), so only a highlighted one is picked;
+      // otherwise the typed text is looked up as it is.
+      const stale = typed && suggestions.status === "loading";
+      const chosen = items[active] ?? (typed && !stale ? items[0] : undefined);
       if (chosen) pick(chosen);
       else if (text.trim()) onSubmitText(text.trim());
     } else if (event.key === "Escape") {
-      if (text) setText("");
-      else input.current?.blur();
+      if (text) {
+        // Clearing the text is all this Escape does; the next one can close the list.
+        event.stopPropagation();
+        setText("");
+      } else input.current?.blur();
     }
   }
 

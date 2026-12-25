@@ -11,6 +11,7 @@ import { clock } from "./Hero.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 
 interface Props {
+  id: string;
   places: SavedPlace[];
   selectedIndex: number;
   open: boolean;
@@ -33,7 +34,13 @@ export function LocationsPanel(props: Props) {
   const [editing, setEditing] = useState(false);
 
   return (
-    <aside className={`locations ${open ? "open" : ""}`} aria-label="Saved places">
+    <aside
+      id={props.id}
+      // Focusable from code only, so opening the drawer can move focus into it.
+      tabIndex={-1}
+      className={["locations", open && "open", places.length > 0 && "has-menu"].filter(Boolean).join(" ")}
+      aria-label="Saved places"
+    >
       <header className="locations-header">
         <h2>Weather</h2>
         <span className="locations-actions">

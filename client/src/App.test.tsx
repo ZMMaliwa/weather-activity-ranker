@@ -378,3 +378,123 @@ it("paints a rainy night as a dark sky with rain, using the place's own clock", 
   // After sunset the sun tile turns to tomorrow's sunrise.
   expect(within(screen.getByRole("region", { name: "Sunrise" })).getByText("05:15")).toBeTruthy();
 });
+
+/** Makes the app think it's on a phone, where the list is a drawer. */
+function asPhone() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("max-width"),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+const swipe = (target: Element, dx: number) => {
+  fireEvent.touchStart(target, { touches: [{ clientX: 200, clientY: 300 }] });
+  fireEvent.touchEnd(target, { changedTouches: [{ clientX: 200 + dx, clientY: 300 }] });
+};
+
+it("swipes to the next place, but not when scrolling the hourly forecast", async () => {
+  stubApi({ Johannesburg: johannesburg, Durban: durban });
+  savePlaces("Johannesburg", "Durban");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+
+  const hours = within(screen.getByRole("region", { name: "Hourly forecast" })).getByRole("list");
+  swipe(hours.querySelector("li")!, -120);
+  expect(screen.getByRole("heading", { level: 1, name: "Johannesburg" })).toBeTruthy();
+
+  swipe(screen.getByRole("region", { name: "Current conditions" }), -120);
+  expect(await screen.findByRole("heading", { level: 1, name: "Durban" })).toBeTruthy();
+});
+
+it("on a phone, the drawer takes focus, hides the page and closes on Escape or a tap beside it", async () => {
+  asPhone();
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  const drawer = screen.getByRole("complementary", { name: "Saved places", hidden: true });
+  const page = document.querySelector("main")!;
+  const button = () => screen.getByRole("button", { name: /saved places/ });
+
+  fireEvent.click(button());
+  expect(document.activeElement).toBe(drawer);
+  expect(page.hasAttribute("inert")).toBe(true);
+  expect(button().getAttribute("aria-controls")).toBe(drawer.id);
+
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(drawer.classList.contains("open")).toBe(false);
+  expect(page.hasAttribute("inert")).toBe(false);
+  expect(document.activeElement).toBe(button());
+
+  fireEvent.click(button());
+  fireEvent.click(document.querySelector(".scrim")!);
+  expect(drawer.classList.contains("open")).toBe(false);
+});
+
+it("clears the search text on the first Escape without closing the drawer", async () => {
+  asPhone();
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  fireEvent.click(screen.getByRole("button", { name: "Show saved places" }));
+  fireEvent.change(searchBox(), { target: { value: "dur" } });
+  fireEvent.keyDown(searchBox(), { key: "Escape" });
+  expect((searchBox() as HTMLInputElement).value).toBe("");
+  expect(screen.getByRole("complementary", { name: "Saved places" }).classList.contains("open")).toBe(true);
+});
+
+it("looks up the typed text on Enter while newer suggestions are still loading", async () => {
+  const api = stubApi({ Durban: durban });
+  render(<App />);
+  fireEvent.focus(searchBox());
+  fireEvent.change(searchBox(), { target: { value: "dur" } });
+  await screen.findByRole("option", { name: /Durban/ });
+
+  // "Durbs" has no suggestions yet, and the list still shows the ones for "dur".
+  fireEvent.change(searchBox(), { target: { value: "Durbs" } });
+  fireEvent.keyDown(searchBox(), { key: "Enter" });
+  expect(await screen.findByText(/No place found called "Durbs"/)).toBeTruthy();
+  const lookups = api.mock.calls.map(([, init]) => JSON.parse(String(init?.body))).filter((b) => b.query.includes("place("));
+  expect(lookups.at(-1)?.variables).toEqual({ name: "Durbs" });
+});
+
+it("reloads stale weather when the tab comes back into view, keeping the page up meanwhile", async () => {
+  const api = stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  const hero = () => screen.getByRole("region", { name: "Current conditions" });
+  expect(within(hero()).getByText("24°")).toBeTruthy();
+
+  const warmer = { ...johannesburg, current: { ...johannesburg.current, temperatureC: 29 } };
+  const real = api.getMockImplementation()!;
+  api.mockImplementation(async (url, init) =>
+    String(init?.body).includes("place(") ? Response.json({ data: { place: warmer } }) : real(url, init),
+  );
+  const later = Date.now() + 11 * 60 * 1000;
+  vi.spyOn(Date, "now").mockReturnValue(later);
+  fireEvent(document, new Event("visibilitychange"));
+
+  // No loading placeholder in between: the old reading stays until the new one lands.
+  expect(screen.queryByText("Checking the forecast…")).toBeNull();
+  expect(await within(hero()).findByText("29°")).toBeTruthy();
+});
+
+it("puts today's actual low and high at the ends of the feels-like bar", async () => {
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  const tile = screen.getByRole("region", { name: "Feels like" });
+  // Today is 15.8 to 27.2 °C.
+  expect(within(tile).getByText("16°")).toBeTruthy();
+  expect(within(tile).getByText("27°")).toBeTruthy();
+});
+
+it("only leaves room for the menu button when there is one", async () => {
+  stubApi({});
+  render(<App />);
+  expect(screen.getByRole("complementary", { name: "Saved places" }).classList.contains("has-menu")).toBe(false);
+});

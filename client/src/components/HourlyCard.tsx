@@ -16,7 +16,8 @@ export function HourlyCard({ hours, days, windGustKmh }: Props) {
   return (
     <section className="card area-hourly" aria-label="Hourly forecast">
       <p className="hourly-summary">{hourlySummary(hours, windGustKmh)}</p>
-      <ol className="hourly">
+      {/* Scrolls sideways, so swipes here mustn't also switch places. */}
+      <ol className="hourly" data-no-swipe>
         {hourlyItems(hours, days).map((item) =>
           item.kind === "hour" ? (
             <li key={item.hour.time}>
