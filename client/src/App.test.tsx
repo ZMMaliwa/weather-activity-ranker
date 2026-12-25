@@ -18,6 +18,7 @@ const day = (date: string, score: number | null, reason = "Sunny") => ({ date, s
 
 const johannesburg: Place = {
   location: { id: "993800", name: "Johannesburg", region: "Gauteng", country: "South Africa", countryCode: "ZA" },
+  source: { name: "Open-Meteo.com", url: "https://open-meteo.com/" },
   utcOffsetSeconds: 7200,
   current: {
     temperatureC: 24.4,

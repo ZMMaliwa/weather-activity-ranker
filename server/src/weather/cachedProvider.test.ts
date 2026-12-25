@@ -4,6 +4,7 @@ import type { Location, WeatherProvider } from "./types.ts";
 
 const london: Location = {
   id: "2643743", name: "London", region: "England", country: "United Kingdom", countryCode: "GB", latitude: 51.5, longitude: -0.12,
+  timezone: "Europe/London",
 };
 
 it("keeps name and id lookups apart, so a name like \"id:123\" can't hide a place", async () => {

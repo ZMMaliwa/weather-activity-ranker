@@ -39,6 +39,7 @@ export function createResolvers(service: PlaceService) {
     // location never fetches a forecast. The forecast is cached and shared, so
     // asking for several of these still costs one Open-Meteo call.
     Place: {
+      source: async ({ location }: PlaceParent) => (await upstream(() => service.forecast(location))).source,
       utcOffsetSeconds: async ({ location }: PlaceParent) =>
         (await upstream(() => service.forecast(location))).utcOffsetSeconds,
       current: ({ location }: PlaceParent) => upstream(() => service.current(location)),

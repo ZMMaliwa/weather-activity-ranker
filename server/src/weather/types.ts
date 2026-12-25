@@ -10,6 +10,8 @@ export interface Location {
   countryCode: string | null;
   latitude: number;
   longitude: number;
+  /** IANA name, e.g. "Africa/Johannesburg". */
+  timezone: string | null;
 }
 
 /**
@@ -41,7 +43,8 @@ export interface DayWeather {
   /** 0-100, null when the provider doesn't say. */
   precipitationChance: number | null;
   snowfallCm: number;
-  snowDepthCm: number;
+  /** null when the provider doesn't say. */
+  snowDepthCm: number | null;
   windMaxKmh: number;
   sunshineHours: number;
   uvIndexMax: number | null;
@@ -80,6 +83,8 @@ export interface CurrentConditions {
 }
 
 export interface Forecast {
+  /** Who to credit for the data. */
+  source: { name: string; url: string };
   /** The place's offset from UTC, so clients can work out its local time. */
   utcOffsetSeconds: number;
   current: CurrentConditions;

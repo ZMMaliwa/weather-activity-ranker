@@ -5,6 +5,8 @@ import { RateLimiter } from "./lib/rateLimiter.ts";
 import { PlaceService } from "./place/placeService.ts";
 import { scorers } from "./scoring/index.ts";
 import { CachedWeatherProvider } from "./weather/cachedProvider.ts";
+import { FallbackWeatherProvider } from "./weather/fallbackProvider.ts";
+import { MetNorwayForecasts } from "./weather/metNorway.ts";
 import { OpenMeteoProvider } from "./weather/openMeteo.ts";
 
 // Reads server/.env when there is one. Real environment variables win.
@@ -14,7 +16,19 @@ try {
   // No .env file, which is fine.
 }
 
-const weather = new CachedWeatherProvider(new OpenMeteoProvider());
+// Open-Meteo limits requests per address, and free hosts share theirs with other
+// apps, so it can refuse us however little we ask for. MET Norway steps in then,
+// but only when MET_USER_AGENT says who is asking, as its terms require.
+const openMeteo = new OpenMeteoProvider();
+const metUserAgent = process.env.MET_USER_AGENT;
+const weather = new CachedWeatherProvider(
+  metUserAgent
+    ? new FallbackWeatherProvider(
+        openMeteo,
+        new MetNorwayForecasts(metUserAgent, (location) => openMeteo.getWaves(location)),
+      )
+    : openMeteo,
+);
 const service = new PlaceService(weather, scorers);
 const server = createApolloServer(service);
 

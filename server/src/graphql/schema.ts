@@ -88,8 +88,15 @@ export const typeDefs = `#graphql
     days: [DayScore!]!
   }
 
+  "Who the weather data comes from, to credit on the page"
+  type WeatherSource {
+    name: String!
+    url: String!
+  }
+
   type Place {
     location: Location!
+    source: WeatherSource!
     "Offset from UTC in seconds, for working out the place's local time"
     utcOffsetSeconds: Int!
     current: CurrentConditions!

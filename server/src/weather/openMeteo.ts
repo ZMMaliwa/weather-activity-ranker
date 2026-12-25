@@ -27,6 +27,7 @@ interface GeocodingResult {
   country_code?: string;
   latitude: number;
   longitude: number;
+  timezone?: string;
 }
 
 interface GeocodingResponse {
@@ -105,12 +106,7 @@ export class OpenMeteoProvider implements WeatherProvider {
   }
 
   async getForecast(location: Location): Promise<Forecast> {
-    const common = {
-      latitude: String(location.latitude),
-      longitude: String(location.longitude),
-      timezone: "auto",
-      forecast_days: FORECAST_DAYS,
-    };
+    const common = commonParams(location);
 
     const [forecast, waves] = await Promise.all([
       getJson<ForecastResponse>(this.fetchFn, FORECAST_URL, {
@@ -133,7 +129,7 @@ export class OpenMeteoProvider implements WeatherProvider {
         ].join(","),
         hourly: "temperature_2m,weather_code,precipitation_probability,uv_index,is_day,snow_depth",
       }),
-      this.getWaves(common),
+      this.getWaves(location),
     ]);
 
     if (!forecast.daily?.time?.length || !forecast.current) {
@@ -142,6 +138,7 @@ export class OpenMeteoProvider implements WeatherProvider {
     const { current } = forecast;
 
     return {
+      source: { name: "Open-Meteo.com", url: "https://open-meteo.com/" },
       utcOffsetSeconds: forecast.utc_offset_seconds ?? 0,
       current: {
         temperatureC: current.temperature_2m,
@@ -163,11 +160,11 @@ export class OpenMeteoProvider implements WeatherProvider {
   }
 
   /** Waves only affect surfing, so a marine failure must not sink the whole forecast. */
-  private async getWaves(params: Record<string, string>): Promise<Map<string, Waves>> {
+  async getWaves(location: Location): Promise<Map<string, Waves>> {
     const byDate = new Map<string, Waves>();
     try {
       const { daily } = await getJson<MarineResponse>(this.fetchFn, MARINE_URL, {
-        ...params,
+        ...commonParams(location),
         daily: "wave_height_max,wave_period_max",
       });
       daily.time.forEach((date, i) => {
@@ -182,6 +179,15 @@ export class OpenMeteoProvider implements WeatherProvider {
   }
 }
 
+function commonParams(location: Location) {
+  return {
+    latitude: String(location.latitude),
+    longitude: String(location.longitude),
+    timezone: "auto",
+    forecast_days: FORECAST_DAYS,
+  };
+}
+
 function toLocation(result: GeocodingResult): Location {
   return {
     id: result.id == null ? null : String(result.id),
@@ -191,6 +197,7 @@ function toLocation(result: GeocodingResult): Location {
     countryCode: result.country_code ?? null,
     latitude: result.latitude,
     longitude: result.longitude,
+    timezone: result.timezone ?? null,
   };
 }
 

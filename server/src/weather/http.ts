@@ -15,6 +15,7 @@ export async function getJson<T>(
   fetchFn: typeof fetch,
   baseUrl: string,
   params: Record<string, string>,
+  headers?: Record<string, string>,
 ): Promise<T> {
   const url = `${baseUrl}?${new URLSearchParams(params)}`;
   const host = new URL(baseUrl).host;
@@ -22,7 +23,7 @@ export async function getJson<T>(
 
   for (const timeout of ATTEMPT_TIMEOUTS_MS) {
     try {
-      return await attempt<T>(fetchFn, url, host, timeout);
+      return await attempt<T>(fetchFn, url, host, timeout, headers);
     } catch (error) {
       if (!(error instanceof RetryableError)) throw error;
       lastError = error.cause;
@@ -31,10 +32,16 @@ export async function getJson<T>(
   throw new WeatherProviderError(`Request to ${host} failed`, { cause: lastError });
 }
 
-async function attempt<T>(fetchFn: typeof fetch, url: string, host: string, timeoutMs: number): Promise<T> {
+async function attempt<T>(
+  fetchFn: typeof fetch,
+  url: string,
+  host: string,
+  timeoutMs: number,
+  headers?: Record<string, string>,
+): Promise<T> {
   let response: Response;
   try {
-    response = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
+    response = await fetchFn(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
   } catch (cause) {
     throw new RetryableError("network", { cause });
   }

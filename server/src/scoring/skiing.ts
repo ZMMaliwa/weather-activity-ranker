@@ -4,6 +4,7 @@ import type { ActivityScorer } from "./types.ts";
 export const skiing: ActivityScorer = {
   id: "SKIING",
   scoreDay({ snowDepthCm, snowfallCm, tempMaxC, windMaxKmh }) {
+    if (snowDepthCm === null) return { score: null, reason: "No snow depth data right now" };
     const cover = ramp(snowDepthCm + snowfallCm, 0, 50);
     if (cover === 0) return { score: 0, reason: "No snow on the ground" };
 

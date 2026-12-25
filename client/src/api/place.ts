@@ -74,6 +74,8 @@ export type PlaceRef = { id: string } | { name: string };
 
 export interface Place {
   location: PlaceLocation;
+  /** Who to credit for the data. */
+  source: { name: string; url: string };
   utcOffsetSeconds: number;
   current: CurrentConditions;
   hourly: HourForecast[];
@@ -93,6 +95,7 @@ const PLACE_QUERY = `
   query Place($name: String, $id: ID) {
     place(name: $name, id: $id) {
       location { id name region country countryCode }
+      source { name url }
       utcOffsetSeconds
       current {
         temperatureC feelsLikeC humidity windKmh windDirectionDeg windGustKmh
