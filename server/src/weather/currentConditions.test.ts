@@ -4,7 +4,7 @@ import { conditionFromWmo } from "./openMeteo.ts";
 import { conditionFromOpenWeather, OpenWeatherProvider } from "./openWeather.ts";
 import type { CurrentConditions, Location } from "./types.ts";
 
-const capeTown: Location = { name: "Cape Town", region: null, country: null, latitude: -33.9, longitude: 18.4 };
+const capeTown: Location = { id: null, name: "Cape Town", region: null, country: null, countryCode: null, latitude: -33.9, longitude: 18.4 };
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -87,5 +87,13 @@ describe("condition mapping", () => {
     [800, "CLEAR"], [802, "PARTLY_CLOUDY"], [804, "CLOUDY"],
   ])("maps OpenWeather id %i to %s", (id, condition) => {
     expect(conditionFromOpenWeather(id)).toBe(condition);
+  });
+});
+
+describe("OpenMeteoProvider.findLocationById", () => {
+  it("returns null for an id the geocoder doesn't know", async () => {
+    const { OpenMeteoProvider } = await import("./openMeteo.ts");
+    const fetchFn = vi.fn(async (_url: string) => Response.json({ error: true, reason: "Not found" }, { status: 404 }));
+    expect(await new OpenMeteoProvider(fetchFn as typeof fetch).findLocationById("1")).toBeNull();
   });
 });

@@ -21,9 +21,13 @@ export class PlaceService {
     private readonly scorers: ActivityScorer[],
   ) {}
 
-  /** Returns null when no place matches the name. */
-  findPlace(name: string): Promise<Location | null> {
-    return this.weather.findLocation(name);
+  /** Returns null when nothing matches. An id picks an exact place; a name takes the best match. */
+  findPlace(ref: { id: string } | { name: string }): Promise<Location | null> {
+    return "id" in ref ? this.weather.findLocationById(ref.id) : this.weather.findLocation(ref.name);
+  }
+
+  searchPlaces(query: string, limit: number): Promise<Location[]> {
+    return this.weather.searchLocations(query, limit);
   }
 
   forecast(location: Location): Promise<Forecast> {

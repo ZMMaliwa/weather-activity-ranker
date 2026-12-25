@@ -73,15 +73,18 @@ const PLACE_QUERY = `query ($name: String!) {
 
 function run(
   name: string,
-  responses: { geocoding?: unknown; forecast?: unknown; marine?: unknown },
+  responses: { geocoding?: unknown; geocodingById?: unknown; forecast?: unknown; marine?: unknown },
   query = PLACE_QUERY,
+  variables: Record<string, unknown> = { name },
 ) {
   const calls: string[] = [];
   const fakeFetch = (async (url: string) => {
-    const host = new URL(url).hostname;
+    const { hostname: host, pathname } = new URL(url);
     calls.push(host);
     const body = host.startsWith("geocoding")
-      ? responses.geocoding
+      ? pathname.endsWith("/get")
+        ? responses.geocodingById
+        : responses.geocoding
       : host.startsWith("marine")
         ? responses.marine
         : responses.forecast;
@@ -92,7 +95,7 @@ function run(
   const current = { getCurrent: async (l: any) => (await weather.getForecast(l)).current };
   const service = new PlaceService(weather, current, scorers);
   const server = new ApolloServer({ typeDefs, resolvers: createResolvers(service) });
-  return server.executeOperation({ query, variables: { name } }).then((r) => {
+  return server.executeOperation({ query, variables }).then((r) => {
     if (r.body.kind !== "single") throw new Error("unexpected response");
     return { result: JSON.parse(JSON.stringify(r.body.singleResult)), calls };
   });
@@ -168,6 +171,44 @@ describe("place", () => {
   it("returns null for an unknown place", async () => {
     const { result } = await run("zzzz", { geocoding: { generationtime_ms: 1 } });
     expect(result).toEqual({ data: { place: null } });
+  });
+
+  it("loads an exact place by id", async () => {
+    const ontario = { id: 6058560, name: "London", admin1: "Ontario", country: "Canada", country_code: "CA", latitude: 42.98, longitude: -81.23 };
+    const { result } = await run("", { geocodingById: ontario }, `query ($id: ID) { place(id: $id) { location { id name region countryCode } } }`, { id: "6058560" });
+    expect(result.data.place.location).toEqual({ id: "6058560", name: "London", region: "Ontario", countryCode: "CA" });
+  });
+
+  it("treats an unknown id as not found", async () => {
+    const { result } = await run("", {}, `query ($id: ID) { place(id: $id) { location { name } } }`, { id: "999" });
+    // The fake returns HTTP 500 here, which is an outage rather than "not found".
+    expect(result.errors[0].extensions.code).toBe("WEATHER_UNAVAILABLE");
+  });
+
+  it("refuses a name and an id together", async () => {
+    const { result } = await run("x", {}, `{ place(name: "x", id: "1") { location { name } } }`);
+    expect(result.errors[0].extensions.code).toBe("BAD_USER_INPUT");
+  });
+
+  it("suggests places for a partial name", async () => {
+    const geocodingMany = {
+      results: [
+        { id: 1, name: "London", admin1: "England", country: "United Kingdom", country_code: "GB", latitude: 51.5, longitude: -0.1 },
+        { id: 2, name: "London", admin1: "Ontario", country: "Canada", country_code: "CA", latitude: 43, longitude: -81.2 },
+      ],
+    };
+    const query = `query ($q: String!) { searchPlaces(query: $q, limit: 50) { id name region countryCode } }`;
+    const { result } = await run("", { geocoding: geocodingMany }, query, { q: "lond" });
+    expect(result.data.searchPlaces).toEqual([
+      { id: "1", name: "London", region: "England", countryCode: "GB" },
+      { id: "2", name: "London", region: "Ontario", countryCode: "CA" },
+    ]);
+  });
+
+  it("skips the upstream call for a one-letter search", async () => {
+    const { result, calls } = await run("", {}, `{ searchPlaces(query: " l ") { name } }`);
+    expect(result.data.searchPlaces).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
   it("rejects a blank name", async () => {

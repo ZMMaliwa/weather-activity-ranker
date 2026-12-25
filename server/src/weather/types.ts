@@ -1,9 +1,13 @@
 /** Domain types. Nothing here should know about any provider's response format. */
 
 export interface Location {
+  /** The geocoder's id, for loading exactly this place again. Null if the provider has none. */
+  id: string | null;
   name: string;
   region: string | null;
   country: string | null;
+  /** ISO 3166-1 alpha-2, e.g. "ZA". */
+  countryCode: string | null;
   latitude: number;
   longitude: number;
 }
@@ -88,7 +92,11 @@ export interface Forecast {
 }
 
 export interface WeatherProvider {
+  /** The best match for a name, or null. */
   findLocation(name: string): Promise<Location | null>;
+  /** Several matches for a partial name, best first, for search suggestions. */
+  searchLocations(query: string, limit: number): Promise<Location[]>;
+  findLocationById(id: string): Promise<Location | null>;
   getForecast(location: Location): Promise<Forecast>;
 }
 

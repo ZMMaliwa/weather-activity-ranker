@@ -18,9 +18,13 @@ export const typeDefs = `#graphql
   }
 
   type Location {
+    "Pass to place(id:) to load exactly this place"
+    id: ID
     name: String!
     region: String
     country: String
+    "ISO 3166-1 alpha-2, e.g. ZA"
+    countryCode: String
     latitude: Float!
     longitude: Float!
   }
@@ -100,7 +104,9 @@ export const typeDefs = `#graphql
   }
 
   type Query {
-    "Looks up a city or town. Null when nothing matches."
-    place(name: String!): Place
+    "A place by id (exact) or by name (best match). Give exactly one. Null when nothing matches."
+    place(name: String, id: ID): Place
+    "Suggestions for a partial name, best first. Empty for fewer than 2 characters."
+    searchPlaces(query: String!, limit: Int = 6): [Location!]!
   }
 `;

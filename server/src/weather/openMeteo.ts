@@ -11,6 +11,7 @@ import {
 } from "./types.ts";
 
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
+const GEOCODING_BY_ID_URL = "https://geocoding-api.open-meteo.com/v1/get";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 const FORECAST_DAYS = "7";
@@ -18,14 +19,18 @@ const HOURS_AHEAD = 24;
 
 type Series = (number | null)[];
 
+interface GeocodingResult {
+  id?: number;
+  name: string;
+  admin1?: string;
+  country?: string;
+  country_code?: string;
+  latitude: number;
+  longitude: number;
+}
+
 interface GeocodingResponse {
-  results?: {
-    name: string;
-    admin1?: string;
-    country?: string;
-    latitude: number;
-    longitude: number;
-  }[];
+  results?: GeocodingResult[];
 }
 
 interface ForecastResponse {
@@ -78,16 +83,25 @@ export class OpenMeteoProvider implements WeatherProvider {
   constructor(private readonly fetchFn: typeof fetch = fetch) {}
 
   async findLocation(name: string): Promise<Location | null> {
-    const data = await getJson<GeocodingResponse>(this.fetchFn, GEOCODING_URL, { name, count: "1" });
-    const match = data.results?.[0];
-    if (!match) return null;
-    return {
-      name: match.name,
-      region: match.admin1 ?? null,
-      country: match.country ?? null,
-      latitude: match.latitude,
-      longitude: match.longitude,
-    };
+    return (await this.searchLocations(name, 1))[0] ?? null;
+  }
+
+  async searchLocations(query: string, limit: number): Promise<Location[]> {
+    const data = await getJson<GeocodingResponse>(this.fetchFn, GEOCODING_URL, {
+      name: query,
+      count: String(limit),
+    });
+    return (data.results ?? []).map(toLocation);
+  }
+
+  async findLocationById(id: string): Promise<Location | null> {
+    try {
+      return toLocation(await getJson<GeocodingResult>(this.fetchFn, GEOCODING_BY_ID_URL, { id }));
+    } catch (error) {
+      // An unknown id comes back as a 4xx, which means "not found" rather than an outage.
+      if (error instanceof WeatherProviderError && /HTTP 4\d\d/.test(error.message)) return null;
+      throw error;
+    }
   }
 
   async getForecast(location: Location): Promise<Forecast> {
@@ -167,6 +181,18 @@ export class OpenMeteoProvider implements WeatherProvider {
     }
     return byDate;
   }
+}
+
+function toLocation(result: GeocodingResult): Location {
+  return {
+    id: result.id == null ? null : String(result.id),
+    name: result.name,
+    region: result.admin1 ?? null,
+    country: result.country ?? null,
+    countryCode: result.country_code ?? null,
+    latitude: result.latitude,
+    longitude: result.longitude,
+  };
 }
 
 function toDays({ daily, hourly }: ForecastResponse, waves: Map<string, Waves>): DayWeather[] {
