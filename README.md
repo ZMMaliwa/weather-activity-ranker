@@ -18,7 +18,7 @@ npm test
 npm run typecheck
 ```
 
-**No API keys.** All weather data, from the current reading to the forecast and the waves behind the surfing score, comes from [Open-Meteo](https://open-meteo.com/), which is free and needs no key. `server/.env` is optional and only sets `PORT`.
+**No API keys.** All weather data, from the current reading to the forecast and the waves behind the surfing score, comes from [Open-Meteo](https://open-meteo.com/), which is free and needs no key. `server/.env` is optional and can be used to configure `PORT` and `RATE_LIMIT_PER_MINUTE`.
 
 **Building for production.** `npm run build` writes the client to `client/dist`. In development Vite proxies `/graphql` to the API; for a build served elsewhere, set `VITE_API_URL` (e.g. `https://api.example.com/graphql`) when building, or put both behind one reverse proxy that sends `/graphql` to the API.
 
@@ -26,28 +26,28 @@ npm run typecheck
 
 One repo, two npm workspaces, TypeScript throughout: `server` (Node, Apollo Server) and `client` (React, Vite).
 
-```
+```text
 React client ──GraphQL──▶ resolvers ──▶ PlaceService ──▶ WeatherProvider (cache → Open-Meteo)
                                             │
                                             ▼
-                                     rankActivities ──▶ one scorer per activity
+                                      rankActivities ──▶ one scorer per activity
 ```
 
-| Folder in `server/src` | What it does |
-| --- | --- |
-| `weather` | Calls Open-Meteo and maps its responses to our own types (`Forecast`, `DayWeather`, `Condition`…). Caching is a wrapper around the provider. |
-| `scoring` | One pure function per activity: a day's weather in, a score and a reason out |
-| `ranking` | Averages the daily scores and sorts the activities |
-| `place` | `PlaceService`, the only thing the GraphQL layer talks to |
-| `graphql` | Schema, resolvers, input checks and error messages |
+| Folder in `server/src` | What it does                                                                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `weather`              | Calls Open-Meteo and maps its responses to our own types (`Forecast`, `DayWeather`, `Condition`…). Caching is a wrapper around the provider. |
+| `scoring`              | One pure function per activity: a day's weather in, a score and a reason out                                                                 |
+| `ranking`              | Averages the daily scores and sorts the activities                                                                                           |
+| `place`                | `PlaceService`, the only thing the GraphQL layer talks to                                                                                    |
+| `graphql`              | Schema, resolvers, input checks and error messages                                                                                           |
 
-| Folder in `client/src` | What it does |
-| --- | --- |
-| `api` | The GraphQL queries (the selected place, a small one for list cards, and search suggestions) and their types |
-| `state` | Saved places and recent searches in `localStorage`, loading and caching a place, suggestions, and list-card summaries |
-| `components` | Everything on screen: the sky, hero, hourly, 7-day, activities, detail tiles, places list and toolbar |
-| `sky.ts`, `skyPalette.ts` | Works out the scene (time of day plus weather) and its colours |
-| `details.ts`, `format.ts` | Pure helpers for tile sentences, compass points, temperature colours and dates, kept out of the components |
+| Folder in `client/src`    | What it does                                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `api`                     | The GraphQL queries (the selected place, a small one for list cards, and search suggestions) and their types          |
+| `state`                   | Saved places and recent searches in `localStorage`, loading and caching a place, suggestions, and list-card summaries |
+| `components`              | Everything on screen: the sky, hero, hourly, 7-day, activities, detail tiles, places list and toolbar                 |
+| `sky.ts`, `skyPalette.ts` | Works out the scene (time of day plus weather) and its colours                                                        |
+| `details.ts`, `format.ts` | Pure helpers for tile sentences, compass points, temperature colours and dates, kept out of the components            |
 
 ### Technical choices
 
@@ -103,50 +103,40 @@ The app is modelled on the iPhone Weather app.
 
 Forecasts (including the current reading) are cached in memory for 10 minutes, and locations and search suggestions for 24 hours, and identical requests at the same moment share one upstream call. The rate limit and these caches live in memory, so they're per instance. With several server instances I'd move both to Redis behind the same interfaces, and read the client address from a trusted proxy's forwarded header rather than the socket.
 
-## How AI assisted
+## Working with AI
 
-I used an AI coding assistant as a development assistant and pair programmer across the whole project.
+AI was part of my development workflow on this project. I used it to explore technical approaches, work through implementation challenges, review parts of the codebase and move through tasks more efficiently. I treated its suggestions as input to the engineering process, not as decisions that should be accepted without thought.
 
-**What I used it for**
+I used it across a few areas:
 
-- **Exploring architectural approaches.** It proposed the initial structure (providers behind interfaces, pure scorers, a `PlaceService`, field resolvers) and the scoring approach, which I reviewed against the brief and kept.
-- **Generating implementations.** It wrote much of the code, including the activity-scoring algorithms, the GraphQL API and the React UI, from my direction.
-- **Writing tests.** Unit and integration tests for the scorers, the API, the cache, the rate limiter and the UI.
-- **Debugging.** For example, tracing why search suggestions stopped appearing.
-- **Reviewing code.** Two full audits for correctness, security, performance and time handling: one of the whole codebase, and one of the fixes that came out of it.
+- **Architecture and design.** I used AI to explore ways to organise the weather provider, place service, GraphQL API and scoring logic. I considered the suggested structure against the requirements and chose an approach that keeps provider-specific code separate from the rest of the application and makes the scoring logic easier to test.
+- **Implementation.** I used AI to assist with implementation across the GraphQL API, weather integration, activity-scoring logic and React interface. I provided direction, reviewed the results and refined the behaviour as the application took shape.
+- **Testing.** I used it to help develop and refine unit and integration tests for the scoring functions, API, cache, rate limiter and UI.
+- **Debugging and review.** I used it to help investigate issues and review the code for possible problems with correctness, security, performance and time handling. I treated review findings as things to check, rather than assuming every finding was necessarily a defect.
 
-**How I evaluated its output**
+A few decisions and issues from the project show how I used it:
 
-I didn't accept suggestions as they came. I challenged decisions, checked the running app and verified fixes with tests. Some examples:
+- **Temperature units.** An early approach inferred Fahrenheit from the browser's region. I preferred predictable behaviour, so I changed the approach to Celsius by default, with the user's choice saved in `localStorage`.
+- **Interface refinement.** I checked the running application at phone and desktop sizes and used what I saw to guide changes to detail-tile spacing, menu placement, drawer behaviour and the search dropdown. A component can look fine in isolation and still not work well as part of the full interface.
+- **Code reviews.** I had the codebase reviewed twice. The reviews raised issues involving place switching, stale search suggestions, cache handling, GraphQL request fan-out and the refresh interval. I directed the follow-up fixes and made sure regression tests covered them. For the refresh issue, I made sure the new test was confirmed to fail against the previous implementation.
+- **Upstream failures.** When search suggestions stopped appearing, I had the server logs checked. They showed DNS failures and timeouts when reaching Open-Meteo. That pointed to an upstream connectivity problem rather than a reason to rewrite the application, so the fix was a retry for transient failures.
 
-- **Changing a decision.** When I asked for Fahrenheit, the first version guessed the unit from the browser's region. I changed it to Celsius by default with a remembered switch: predictable behaviour mattered more than a clever guess, and the guess had also made the tests depend on the test browser's locale.
-- **Reviewing the application in the browser.** I checked changes at phone and desktop sizes and sent back what didn't work: detail tiles with too much empty space and then too much height, where the menu button sat, how the drawer opened, and a search dropdown that blended into the list behind it.
-- **Acting on the audits.** They found real bugs, and each one is now fixed with a test that fails without the fix:
-  - scrolling the hourly forecast switched place on a phone;
-  - a search for the name "id:2643743" could poison the location cache, so a saved place showed as "not found" for everyone;
-  - Enter could open a suggestion for older text;
-  - one GraphQL request could fan out into hundreds of upstream calls;
-  - the "every 10 minutes" refresh actually ran every 20. For that one I checked that the new test fails against the old code.
-- **Not blaming the code for an outage.** When suggestions stopped appearing, the server logs showed DNS failures and timeouts reaching Open-Meteo rather than a bug. The answer was a quiet retry in the browser, not a rewrite.
+AI can produce a solution that looks convincing but still misses an edge case or makes an assumption that does not hold. I used the requirements, the running application, tests and logs to assess whether a suggestion was suitable. I remained responsible for the direction of the work, the technical decisions and the behaviour of the finished application.
 
-When the assistant got something wrong, the output usually looked plausible rather than obviously broken. That's why I relied on tests, audits and the running app rather than on reading the code alone.
-
-For me, AI is a productivity multiplier: it let me move faster, explore options and raise the quality bar. I remain responsible for the technical decisions and for what's in this repository.
-
-The tests, type checks and build pass. They use sample weather responses, not live ones; I checked behaviour against the live APIs separately.
+The tests, type checks and production build pass. Automated tests use sample weather responses rather than live API calls; I checked behaviour against the live APIs separately.
 
 ## Omissions and trade-offs
 
 **On scope.** The brief suggests 2–3 hours. I built the ranking core first (scorers, ranking, the GraphQL API and their tests), kept it independent of the UI, and treated the weather-app interface around it as extra polish. That polish took well beyond the suggested time, and nothing in the ranking depends on it.
 
-| Left out | Why | What I'd do next |
-| --- | --- | --- |
-| Checking for actual ski slopes or surf beaches | Open-Meteo only provides weather, so a snowy city with no slopes can still score for skiing | Add a places data source and use it to filter activities |
-| Current location, air quality, moon phase, weather alerts, maps | Each needs another API or browser permission, for little gain against the brief | Add them as extra fields on `Place`; the field resolvers make that cheap |
-| Reordering saved places, and the swipe animation between them | The swipe switches places but doesn't slide; reordering needs drag and drop | A small carousel with pointer events, and drag handles in edit mode |
-| Tests against the live APIs | Slow and unreliable in a normal test run | A small scheduled check that the response formats haven't changed |
-| Imperial units beyond temperature | Temperature has a °C/°F switch, but wind (km/h), rain (mm), visibility (km) and pressure (hPa) are metric only; temperature was the request, and the rest is more display code than logic | Turn the switch into Metric/Imperial and convert those four for display, the same way temperature is: data stays metric on the server |
-| Login, database, deployment | Not needed to show the core idea | Add when there's something to save or host |
+| Left out                                                        | Why                                                                                                                                                                                       | What I'd do next                                                                                                                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Checking for actual ski slopes or surf beaches                  | Open-Meteo only provides weather, so a snowy city with no slopes can still score for skiing                                                                                               | Add a places data source and use it to filter activities                                                                              |
+| Current location, air quality, moon phase, weather alerts, maps | Each needs another API or browser permission, for little gain against the brief                                                                                                           | Add them as extra fields on `Place`; the field resolvers make that cheap                                                              |
+| Reordering saved places, and the swipe animation between them   | The swipe switches places but doesn't slide; reordering needs drag and drop                                                                                                               | A small carousel with pointer events, and drag handles in edit mode                                                                   |
+| Tests against the live APIs                                     | Slow and unreliable in a normal test run                                                                                                                                                  | A small scheduled check that the response formats haven't changed                                                                     |
+| Imperial units beyond temperature                               | Temperature has a °C/°F switch, but wind (km/h), rain (mm), visibility (km) and pressure (hPa) are metric only; temperature was the request, and the rest is more display code than logic | Turn the switch into Metric/Imperial and convert those four for display, the same way temperature is: data stays metric on the server |
+| Login, database, deployment                                     | Not needed to show the core idea                                                                                                                                                          | Add when there's something to save or host                                                                                            |
 
 Shortcuts taken:
 
