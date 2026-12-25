@@ -20,8 +20,9 @@ export function WeatherView({ place, localMinutes }: { place: Place; localMinute
     <>
       <Hero place={place} localMinutes={localMinutes} />
       <div className="cards">
-        <HourlyCard hours={place.hourly} days={place.daily} windGustKmh={place.current.windGustKmh} />
+        {/* The ranking is what the app is for, so it comes first. */}
         <ActivitiesCard activities={place.activities} />
+        <HourlyCard hours={place.hourly} days={place.daily} windGustKmh={place.current.windGustKmh} />
         <DailyCard days={place.daily} currentTempC={place.current.temperatureC} />
         <UvTile place={place} />
         {localMinutes !== null && <SunTile place={place} now={localMinutes} />}

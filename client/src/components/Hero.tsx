@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Place } from "../api/place.ts";
+import { weekVerdict } from "../details.ts";
 import { conditionLabel, degrees } from "../format.ts";
+import { Glyph } from "./Icons.tsx";
 
 export function clock(minutes: number): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -29,6 +31,7 @@ export function Hero({ place, localMinutes }: { place: Place; localMinutes: numb
   }, []);
 
   const condition = conditionLabel(current.condition, current.isDay);
+  const verdict = weekVerdict(place.activities);
 
   return (
     <>
@@ -53,6 +56,12 @@ export function Hero({ place, localMinutes }: { place: Place; localMinutes: numb
             H:{degrees(Math.max(today.tempMaxC, current.temperatureC))} L:
             {degrees(Math.min(today.tempMinC, current.temperatureC))}
           </p>
+        )}
+        {verdict && (
+          <a className="hero-verdict" href="#week">
+            <Glyph name="star" size={14} />
+            {verdict}
+          </a>
         )}
       </section>
     </>

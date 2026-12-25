@@ -1,5 +1,5 @@
-import type { DayForecast, HourForecast } from "./api/place.ts";
-import { clockTime, weekday } from "./format.ts";
+import type { DayForecast, HourForecast, RankedActivity } from "./api/place.ts";
+import { ACTIVITY_LABELS, clockTime, weekday } from "./format.ts";
 
 /** Pure helpers that turn numbers into the short sentences shown on the detail tiles. */
 
@@ -112,4 +112,16 @@ export function hourlySummary(hours: HourForecast[], windGustKmh: number | null)
   const what = { DRIZZLE: "Drizzle", SNOW: "Snow", THUNDERSTORM: "Thunderstorms" }[wet.condition as string] ?? "Rain";
   const when = wet === hours[0] ? "now" : `around ${clockTime(wet.time)}`;
   return `${what} expected ${when}.${gusts}`;
+}
+
+/** The one-line takeaway for the week, from the top-ranked activity. Null when nothing could be scored. */
+export function weekVerdict(activities: RankedActivity[]): string | null {
+  const top = activities.find((a) => a.averageScore !== null);
+  if (!top || top.averageScore === null) return null;
+  const label = ACTIVITY_LABELS[top.activity];
+  // Indoor sightseeing only wins when the weather outside is poor, so say that.
+  if (top.activity === "INDOOR_SIGHTSEEING") return "Best spent indoors this week";
+  if (top.averageScore >= 70) return `Great week for ${label.toLowerCase()}`;
+  if (top.averageScore >= 40) return `Decent week for ${label.toLowerCase()}`;
+  return `Tough week. ${label} is your best bet`;
 }

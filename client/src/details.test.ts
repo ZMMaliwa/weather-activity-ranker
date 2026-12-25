@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DayForecast, HourForecast } from "./api/place.ts";
-import { compassPoint, hourlyItems, hourlySummary, precipitationNote, temperatureColor, uvNote } from "./details.ts";
+import { compassPoint, hourlyItems, hourlySummary, precipitationNote, temperatureColor, uvNote, weekVerdict } from "./details.ts";
 
 const hour = (time: string, extra: Partial<HourForecast> = {}): HourForecast => ({
   time,
@@ -72,4 +72,16 @@ it("colours temperatures from cold blue to hot red", () => {
   expect(temperatureColor(-20)).toBe("rgb(94, 92, 230)");
   expect(temperatureColor(24)).toBe("rgb(255, 214, 10)");
   expect(temperatureColor(50)).toBe("rgb(255, 69, 58)");
+});
+
+it("sums the week up from the top-ranked activity", () => {
+  const ranked = (score: number | null) => [
+    { activity: "SURFING" as const, averageScore: score, days: [] },
+    { activity: "SKIING" as const, averageScore: null, days: [] },
+  ];
+  expect(weekVerdict(ranked(82))).toBe("Great week for surfing");
+  expect(weekVerdict(ranked(55))).toBe("Decent week for surfing");
+  expect(weekVerdict(ranked(20))).toBe("Tough week. Surfing is your best bet");
+  expect(weekVerdict(ranked(null))).toBeNull();
+  expect(weekVerdict([{ activity: "INDOOR_SIGHTSEEING", averageScore: 88, days: [] }])).toBe("Best spent indoors this week");
 });

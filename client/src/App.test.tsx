@@ -64,6 +64,7 @@ const johannesburg: Place = {
   ],
   activities: [
     { activity: "OUTDOOR_SIGHTSEEING", averageScore: 88, days: [day("2026-01-01", 70), day("2026-01-03", 95, "Dry, mild and sunny")] },
+    { activity: "INDOOR_SIGHTSEEING", averageScore: 55, days: [day("2026-01-01", 50), day("2026-01-02", 60, "Better inside than out")] },
     { activity: "SURFING", averageScore: null, days: [day("2026-01-01", null, "No wave data")] },
   ],
 };
@@ -129,26 +130,44 @@ it("fills the detail tiles", async () => {
   expect(screen.getByText(/current conditions by/)).toBeTruthy();
 });
 
-it("lists activities in the order the API ranked them", async () => {
+it("leads with the week's verdict and top pick, then the rest in ranked order", async () => {
   stubApi({ Johannesburg: johannesburg });
   savePlaces("Johannesburg");
   render(<App />);
-  await screen.findByText("What the week is good for");
-  const names = [...document.querySelectorAll(".activity-name")].map((n) => n.firstChild?.textContent);
-  expect(names).toEqual(["Outdoor sightseeing", "Surfing"]);
-  expect(screen.getByText("Top pick")).toBeTruthy();
-  expect(screen.getByText("Best on Saturday · Dry, mild and sunny")).toBeTruthy();
-  expect(screen.getByText("Not available")).toBeTruthy();
+  const week = await screen.findByRole("region", { name: "What the week is good for" });
+
+  // The verdict is in the hero too, linking down to the card.
+  const verdictLink = screen.getByRole("link", { name: "Great week for outdoor sightseeing" });
+  expect(verdictLink.getAttribute("href")).toBe("#week");
+  expect(within(week).getByText("Great week for outdoor sightseeing")).toBeTruthy();
+
+  const names = [...week.querySelectorAll(".activity-name")].map((n) => n.textContent);
+  expect(names).toEqual(["Outdoor sightseeing", "Indoor sightseeing", "Surfing"]);
+  expect(within(week).getByText("Top pick")).toBeTruthy();
+  expect(within(week).getByText("Best on Saturday · Dry, mild and sunny")).toBeTruthy();
+  expect(within(week).getByText("Not available")).toBeTruthy();
+  // The top pick's day-by-day scores are on show without a tap.
+  const days = within(week).getByRole("list", { name: "Outdoor sightseeing by day" });
+  expect(within(days).getAllByRole("listitem")).toHaveLength(2);
 });
 
-it("expands an activity to show each day's score", async () => {
+it("comes before the rest of the forecast", async () => {
   stubApi({ Johannesburg: johannesburg });
   savePlaces("Johannesburg");
   render(<App />);
-  const row = await screen.findByRole("button", { name: /Outdoor sightseeing/ });
+  const week = await screen.findByRole("region", { name: "What the week is good for" });
+  const hourly = screen.getByRole("region", { name: "Hourly forecast" });
+  expect(week.compareDocumentPosition(hourly) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("expands the other activities to show each day's score", async () => {
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+  const row = await screen.findByRole("button", { name: /Indoor sightseeing/ });
   fireEvent.click(row);
   expect(row.getAttribute("aria-expanded")).toBe("true");
-  const days = screen.getByRole("list", { name: "Outdoor sightseeing by day" });
+  const days = screen.getByRole("list", { name: "Indoor sightseeing by day" });
   expect(within(days).getAllByRole("listitem")).toHaveLength(2);
 });
 
