@@ -12,6 +12,20 @@ import { hasSunriseAndSunset, phaseOf, sceneFor } from "./sky.ts";
 import { useLocalClock } from "./useLocalClock.ts";
 import { usePlace } from "./usePlace.ts";
 
+/**
+ * Dev only: ?sky=RAIN:night shows any condition at any time of day, since the
+ * real weather rarely offers them all at once. Ignored in production builds.
+ */
+function previewScene() {
+  if (!import.meta.env.DEV) return null;
+  const [condition, phase] = (new URLSearchParams(location.search).get("sky") ?? "").split(":");
+  const conditions = ["CLEAR", "PARTLY_CLOUDY", "CLOUDY", "FOG", "DRIZZLE", "RAIN", "SNOW", "THUNDERSTORM"] as const;
+  const phases = ["dawn", "day", "dusk", "night"] as const;
+  const c = conditions.find((x) => x === condition?.toUpperCase());
+  const p = phases.find((x) => x === phase);
+  return c && p ? sceneFor(c, p) : null;
+}
+
 export function App() {
   const { state, search } = usePlace();
   const [searching, setSearching] = useState(false);
@@ -31,7 +45,7 @@ export function App() {
     place && localMinutes !== null
       ? phaseOf(localMinutes, today?.sunrise, today?.sunset, place.current.isDay)
       : "day";
-  const scene = sceneFor(place?.current.condition ?? "CLEAR", phase);
+  const scene = previewScene() ?? sceneFor(place?.current.condition ?? "CLEAR", phase);
 
   return (
     <>

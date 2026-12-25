@@ -7,9 +7,8 @@ export type Weather = "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain"
 export interface SkyScene {
   phase: Phase;
   weather: Weather;
-  /** How many clouds drift across, and whether they're the dark rain kind. */
+  /** How many clouds drift across. Their colour comes from the time of day and weather. */
   clouds: number;
-  darkClouds: boolean;
   precipitation: "none" | "drizzle" | "rain" | "storm" | "snow";
   stars: boolean;
   sun: boolean;
@@ -76,8 +75,7 @@ export function sceneFor(condition: Condition, phase: Phase): SkyScene {
   return {
     phase,
     weather,
-    clouds: { clear: 0, partly: 3, cloudy: 6, fog: 3, drizzle: 5, rain: 6, storm: 7, snow: 5 }[weather],
-    darkClouds: weather === "drizzle" || weather === "rain" || weather === "storm",
+    clouds: { clear: 0, partly: 4, cloudy: 10, fog: 5, drizzle: 8, rain: 9, storm: 10, snow: 7 }[weather],
     precipitation:
       weather === "drizzle" || weather === "rain" || weather === "storm" || weather === "snow" ? weather : "none",
     stars: dark && clearish,

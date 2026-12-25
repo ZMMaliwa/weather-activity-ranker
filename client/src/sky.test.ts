@@ -30,9 +30,9 @@ it("uses the place's time zone, not the browser's", () => {
 });
 
 describe("sceneFor", () => {
-  it("draws a rainy night as dark clouds with rain and no stars", () => {
+  it("draws a rainy night as clouds with rain and no stars", () => {
     expect(sceneFor("RAIN", "night")).toMatchObject({
-      darkClouds: true,
+      clouds: 9,
       precipitation: "rain",
       stars: false,
       moon: false,
