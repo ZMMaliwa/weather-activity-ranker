@@ -1,3 +1,4 @@
+import type React from "react";
 import type { Activity, Condition } from "../api/place.ts";
 import { conditionLabel } from "../format.ts";
 
@@ -176,3 +177,98 @@ export const DropIcon = () => (
     <path d="M12 2.5S5 10.4 5 15a7 7 0 0 0 14 0c0-4.6-7-12.5-7-12.5z" />
   </svg>
 );
+
+/** Small line glyphs for card headers and toolbar buttons. */
+export type GlyphName =
+  | "clock"
+  | "calendar"
+  | "sun"
+  | "sunset"
+  | "sunrise"
+  | "wind"
+  | "drop"
+  | "thermometer"
+  | "humidity"
+  | "eye"
+  | "gauge"
+  | "star"
+  | "list"
+  | "minus";
+
+const GLYPHS: Record<GlyphName, React.ReactNode> = {
+  clock: (
+    <>
+      <circle cx={12} cy={12} r={8.5} />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x={4} y={5.5} width={16} height={14} rx={2.5} />
+      <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx={12} cy={12} r={4} />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+    </>
+  ),
+  sunset: (
+    <>
+      <path d="M7 16a5 5 0 0 1 10 0M3 19h18M12 4v5M9.5 6.5 12 9l2.5-2.5" />
+    </>
+  ),
+  sunrise: (
+    <>
+      <path d="M7 16a5 5 0 0 1 10 0M3 19h18M12 9V4M9.5 6.5 12 4l2.5 2.5" />
+    </>
+  ),
+  wind: <path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7" />,
+  drop: <path d="M12 3.5s-6 6.8-6 11a6 6 0 0 0 12 0c0-4.2-6-11-6-11z" />,
+  thermometer: (
+    <>
+      <path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" />
+      <path d="M12 10v6" />
+    </>
+  ),
+  humidity: (
+    <>
+      <path d="M8 4s-4 4.5-4 7.3a4 4 0 0 0 8 0C12 8.5 8 4 8 4z" />
+      <path d="M16.5 10s-3 3.4-3 5.5a3 3 0 0 0 6 0c0-2.1-3-5.5-3-5.5z" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <circle cx={12} cy={12} r={3} />
+    </>
+  ),
+  gauge: (
+    <>
+      <path d="M4.5 17a8.5 8.5 0 1 1 15 0" />
+      <path d="M12 13l4-4" />
+    </>
+  ),
+  star: <path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" />,
+  list: <path d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01" />,
+  minus: <path d="M7 12h10" />,
+};
+
+export function Glyph({ name, size = 16 }: { name: GlyphName; size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {GLYPHS[name]}
+    </svg>
+  );
+}

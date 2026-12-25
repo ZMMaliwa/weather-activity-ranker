@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { RankedActivity } from "../api/place.ts";
 import { ACTIVITY_LABELS, weekday } from "../format.ts";
+import { Card } from "./Card.tsx";
 import { ActivityIcon } from "./Icons.tsx";
 
 /** Colour follows the score, so a glance is enough to tell good from bad. */
@@ -22,10 +23,7 @@ export function ActivitiesCard({ activities }: { activities: RankedActivity[] })
   const [open, setOpen] = useState<string | null>(null);
 
   return (
-    <section className="card" aria-labelledby="activities-title">
-      <h2 id="activities-title" className="card-title">
-        What the week is good for
-      </h2>
+    <Card title="What the week is good for" icon="star" className="area-activities">
       <ol className="activities">
         {activities.map((activity, rank) => {
           const { averageScore, days } = activity;
@@ -46,7 +44,10 @@ export function ActivitiesCard({ activities }: { activities: RankedActivity[] })
                   <ActivityIcon activity={activity.activity} />
                 </span>
                 <span className="activity-text">
-                  <span className="activity-name">{label}</span>
+                  <span className="activity-name">
+                    {label}
+                    {rank === 0 && available && <span className="chip">Top pick</span>}
+                  </span>
                   <span className="muted">
                     {!available
                       ? days[0]?.reason
@@ -55,7 +56,6 @@ export function ActivitiesCard({ activities }: { activities: RankedActivity[] })
                         : days[0]?.reason}
                   </span>
                 </span>
-                {rank === 0 && available && <span className="chip">Top pick</span>}
                 <span className="activity-score">
                   {available ? (
                     <>
@@ -84,6 +84,6 @@ export function ActivitiesCard({ activities }: { activities: RankedActivity[] })
           );
         })}
       </ol>
-    </section>
+    </Card>
   );
 }

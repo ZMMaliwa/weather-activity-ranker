@@ -84,3 +84,14 @@ export function sceneFor(condition: Condition, phase: Phase): SkyScene {
     lightning: weather === "storm",
   };
 }
+
+/** The scene for a place right now, from the bits of its data that matter. */
+export function sceneAt(
+  current: { condition: Condition; isDay: boolean },
+  today: { sunrise: string | null; sunset: string | null } | undefined,
+  utcOffsetSeconds: number,
+  now = Date.now(),
+): SkyScene {
+  const phase = phaseOf(localMinutes(utcOffsetSeconds, now), today?.sunrise, today?.sunset, current.isDay);
+  return sceneFor(current.condition, phase);
+}

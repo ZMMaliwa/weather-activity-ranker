@@ -1,16 +1,14 @@
-import { useEffect, useState } from "react";
-import { ActivitiesCard } from "./components/ActivitiesCard.tsx";
-import { CurrentHero } from "./components/CurrentHero.tsx";
-import { DailyCard } from "./components/DailyCard.tsx";
-import { DetailsGrid } from "./components/DetailsGrid.tsx";
-import { HourlyCard } from "./components/HourlyCard.tsx";
-import { PinIcon, SearchIcon } from "./components/Icons.tsx";
-import { SearchForm } from "./components/SearchForm.tsx";
+import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
+import type { Place } from "./api/place.ts";
+import { BottomBar } from "./components/BottomBar.tsx";
+import { LocationsPanel } from "./components/LocationsPanel.tsx";
 import { SkyBackdrop } from "./components/SkyBackdrop.tsx";
-import { SunArc } from "./components/SunArc.tsx";
-import { hasSunriseAndSunset, phaseOf, sceneFor } from "./sky.ts";
+import { WeatherView } from "./components/WeatherView.tsx";
+import { phaseOf, sceneFor } from "./sky.ts";
+import { labelFor, useSavedPlaces } from "./state/savedPlaces.ts";
+import { usePlace } from "./state/usePlace.ts";
+import { useSearch } from "./state/useSearch.ts";
 import { useLocalClock } from "./useLocalClock.ts";
-import { usePlace } from "./usePlace.ts";
 
 /**
  * Dev only: ?sky=RAIN:night shows any condition at any time of day, since the
@@ -26,17 +24,33 @@ function previewScene() {
   return c && p ? sceneFor(c, p) : null;
 }
 
+const SWIPE_PX = 60;
+
 export function App() {
-  const { state, search } = usePlace();
-  const [searching, setSearching] = useState(false);
+  const saved = useSavedPlaces();
+  const { add, select } = saved;
+  const [listOpen, setListOpen] = useState(saved.places.length === 0);
+  const state = usePlace(saved.selected?.query ?? null);
   const place = state.status === "success" ? state.place : null;
 
-  // Close the search bar once a search has gone through.
-  useEffect(() => {
-    if (state.status === "success") setSearching(false);
-  }, [state]);
+  const onFound = useCallback(
+    (query: string, found: Place) => {
+      add({ query, label: labelFor(found.location) });
+      setListOpen(false);
+    },
+    [add],
+  );
+  const { status: searchStatus, search } = useSearch(onFound);
 
-  const showSearch = searching || !place;
+  // With nothing saved there's nothing to show but the list.
+  useEffect(() => {
+    if (saved.places.length === 0) setListOpen(true);
+  }, [saved.places.length]);
+
+  // Start each place at the top, like turning a page.
+  useEffect(() => {
+    window.scrollTo?.({ top: 0 });
+  }, [saved.selectedIndex]);
 
   // The background shows the place's weather and its own time of day.
   const localMinutes = useLocalClock(place?.utcOffsetSeconds);
@@ -47,79 +61,73 @@ export function App() {
       : "day";
   const scene = previewScene() ?? sceneFor(place?.current.condition ?? "CLEAR", phase);
 
+  // Swipe left and right between saved places, as on the phone.
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+  const onTouchEnd = (event: TouchEvent) => {
+    const start = touchStart.current;
+    const touch = event.changedTouches[0];
+    touchStart.current = null;
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    select(saved.selectedIndex + (dx < 0 ? 1 : -1));
+  };
+
   return (
     <>
       <SkyBackdrop scene={scene} />
-      <div className="app">
-        <header className="top-bar">
-          {place && (
-            <h1 className="place-name">
-              <PinIcon />
-              {place.location.name}
-            </h1>
-          )}
-          {place && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={searching ? "Close search" : "Search for another place"}
-              aria-expanded={searching}
-              onClick={() => setSearching((open) => !open)}
-            >
-              <SearchIcon />
-            </button>
-          )}
-        </header>
+      <div className="layout">
+        <LocationsPanel
+          places={saved.places}
+          selectedIndex={saved.selectedIndex}
+          open={listOpen}
+          search={searchStatus}
+          onSearch={search}
+          onSelect={select}
+          onRemove={saved.remove}
+          onClose={() => setListOpen(false)}
+        />
 
-        {showSearch && (
-          <SearchForm onSearch={search} loading={state.status === "loading"} autoFocus={searching} />
-        )}
-
-        <main aria-live="polite" aria-busy={state.status === "loading"}>
+        <main
+          className="weather"
+          aria-live="polite"
+          aria-busy={state.status === "loading"}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+        >
           {state.status === "idle" && (
             <section className="welcome">
               <h1>What's the week good for?</h1>
-              <p>Search a city or town to see its forecast and how the next 7 days look for skiing, surfing and sightseeing.</p>
+              <p>
+                Add a city or town to see its forecast and how the next 7 days look for skiing, surfing and
+                sightseeing.
+              </p>
             </section>
           )}
           {state.status === "loading" && (
             <p className="status">
-              <span className="spinner" aria-hidden="true" /> Checking the forecast for {state.city}…
+              <span className="spinner" aria-hidden="true" /> Checking the forecast…
             </p>
           )}
-          {state.status === "notFound" && (
-            <p className="status">No place found called "{state.city}". Check the spelling?</p>
-          )}
+          {state.status === "notFound" && <p className="status">That place can't be found any more.</p>}
           {state.status === "error" && <p className="status error">{state.message}</p>}
-          {place && (
-            <>
-              <CurrentHero place={place} localMinutes={localMinutes} />
-              <HourlyCard hours={place.hourly} />
-              <ActivitiesCard activities={place.activities} />
-              <DailyCard days={place.daily} />
-              <DetailsGrid place={place} />
-              {today && hasSunriseAndSunset(today.sunrise, today.sunset) && localMinutes !== null && (
-                <SunArc
-                  sunrise={today.sunrise}
-                  sunset={today.sunset!}
-                  nextSunrise={place.daily[1]?.sunrise ?? null}
-                  now={localMinutes}
-                />
-              )}
-            </>
-          )}
+          {place && <WeatherView place={place} localMinutes={localMinutes} />}
         </main>
-
-        <footer>
-          Forecast by <a href="https://open-meteo.com/">Open-Meteo.com</a>
-          {place?.current.source === "OpenWeather" && (
-            <>
-              {" "}
-              · Current conditions by <a href="https://openweathermap.org/">OpenWeather</a>
-            </>
-          )}
-        </footer>
       </div>
+
+      {saved.places.length > 0 && (
+        <BottomBar
+          places={saved.places}
+          selectedIndex={saved.selectedIndex}
+          onSelect={select}
+          onOpenList={() => setListOpen(true)}
+        />
+      )}
     </>
   );
 }

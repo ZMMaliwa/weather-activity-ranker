@@ -1,6 +1,6 @@
 # Weather Activity Ranker
 
-Search for a city or town to see how good the next 7 days look for skiing, surfing, outdoor sightseeing and indoor sightseeing. The page also shows the current weather, the next 24 hours and a 7-day forecast. The UI is styled after the weather app on Samsung phones.
+Search for a city or town to see how good the next 7 days look for skiing, surfing, outdoor sightseeing and indoor sightseeing. It's a full weather app around that ranking, styled after the iPhone Weather app: saved places, current conditions, the next 24 hours, a 7-day forecast and detail tiles. On a desktop it switches to a sidebar layout with the same features.
 
 ## Running it
 
@@ -43,10 +43,11 @@ React client ──GraphQL──▶ resolvers ──▶ PlaceService ──▶ W
 
 | Folder in `client/src` | What it does |
 | --- | --- |
-| `api` | The one GraphQL query and its types |
-| `usePlace.ts` | Search state, cancelling stale requests and remembering the last city |
-| `components` | The cards on screen: current conditions, hourly, activities, 7-day and detail tiles |
-| `format.ts` | Labels and date and time formatting, kept out of the components |
+| `api` | The two GraphQL queries (a full one for the selected place, a small one for list cards) and their types |
+| `state` | Saved places in `localStorage`, loading and caching a place, search, and list-card summaries |
+| `components` | Everything on screen: the sky, hero, hourly, 7-day, activities, detail tiles, places list and toolbar |
+| `sky.ts`, `skyPalette.ts` | Works out the scene (time of day plus weather) and its colours |
+| `details.ts`, `format.ts` | Pure helpers for tile sentences, compass points, temperature colours and dates, kept out of the components |
 
 ### Technical choices
 
@@ -73,13 +74,20 @@ The thresholds are sensible guesses, not values checked with skiers or surfers.
 
 ### The UI
 
-The layout and cards are styled after the Samsung weather app. The animated sky behind them is modelled on the iPhone Weather backgrounds: deep, smooth gradients, soft clouds drifting at three depths, rain in depth with drops landing on the "glass", out-of-focus snowflakes up close, faint sun rays, and lightning that lights the clouds from above.
+The app is modelled on the iPhone Weather app.
 
-- **The sky shows both the weather and the time of day.** `sky.ts` works out the time of day (dawn, day, dusk or night) from the place's own clock and today's sunrise and sunset, then turns that and the current condition into a scene. A rainy night gets a near-black sky, dark clouds and falling rain. A clear night gets stars and a moon. A clear evening gets a low, warm sun. Storms add lightning, and snow and fog have their own layers. The scene logic is a pure function with its own tests, and `SkyBackdrop` only draws it.
-- **Local time comes from the place, not the browser.** The API returns the place's UTC offset, so looking at Tokyo from Johannesburg shows Tokyo's evening sky, and the clock ticks once a minute.
-- **A sunrise and sunset arc**, as on Samsung phones: the sun moves along a half circle between the two times, with the part already travelled filled in. Before sunrise and after sunset it counts down to the next sunrise. In polar day or night, when there's no real sunrise or sunset, the arc is hidden.
-- Weather and activity icons are inline SVG, and the sky is CSS animation, so there's no icon library or image assets. Animations stop if the device asks for reduced motion.
-- Tap an activity to see its score for each day.
+- **Saved places.** Search adds a place to your list (only after the API confirms it exists), and the list is kept in `localStorage`. Each card shows the place's local time, condition, temperature and high and low, on its own sky colours. Edit mode removes places. On a phone you swipe left and right between places, or tap the page dots in the bottom toolbar. The list button opens the full-screen list.
+- **Hero.** City, a big thin temperature, condition and "H: L:" in the centre. Once it scrolls away, a compact "Tokyo · 6° | Fog" header stays pinned under a frosted strip.
+- **Hourly forecast.** A summary line ("Rain expected around 15:00. Wind gusts are up to 45 km/h."), then the next 24 hours with rain chance under the icons. Sunrise and sunset are slotted in where they fall.
+- **7-day forecast.** Each day's low-to-high bar sits on one scale for the week and is coloured by temperature, from blue to red. Today's bar has a dot for the current temperature.
+- **Detail tiles.** UV index with a scale and "use sun protection until…", a sunset tile with the sun on a day-long curve, wind with a compass, precipitation today and when it's next expected, feels like, humidity with dew point, visibility, and a pressure gauge.
+- **What the week is good for.** The activity ranking as one of the cards. Tap a row to see each day's score.
+- **The sky shows both the weather and the time of day.** `sky.ts` works out dawn, day, dusk or night from the place's own clock and today's sunrise and sunset, then combines that with the current condition. It gets deep gradients, soft clouds at three depths, rain in depth with drops landing on the "glass", out-of-focus snowflakes, stars and a moon at night, a low warm sun at dawn and dusk, and lightning that lights the clouds. The scene logic is a pure function with tests; `SkyBackdrop` only draws it. Animations stop if the device asks for reduced motion.
+- **Local time comes from the place, not the browser.** The API returns the place's UTC offset, so Tokyo shows Tokyo's evening sky wherever you are, and the clock ticks once a minute.
+- **Desktop has the same features in a different layout**, like the Mac and iPad app: the list becomes a permanent sidebar, the hero sits above a four-column grid, the 7-day list and the activities sit side by side, and the tiles fill in below. The toolbar and swiping are phone-only. This is all CSS, with one set of components.
+- **Two queries, sized to the screen.** List cards use a small summary query (location, current reading, today's high and low), so the server's field resolvers skip the hourly data and the ranking for them.
+- **Mixed sources are kept consistent.** The live reading can come from OpenWeather while the forecast comes from Open-Meteo, so today's high and low are stretched to include the live temperature, and gusts are never shown below the wind speed.
+- Weather icons and tile graphics are inline SVG, and the sky is CSS, so there's no icon library or image assets.
 - **Previewing skies:** the real weather rarely shows every scene, so in dev you can force one with `?sky=CONDITION:phase`, e.g. http://localhost:5173/?sky=RAIN:night or `?sky=SNOW:dawn`. Production builds ignore it.
 
 ### Scaling
@@ -90,7 +98,7 @@ Forecasts are cached in memory for 30 minutes, current readings for 10 minutes a
 
 I used an AI coding assistant heavily on this project. It proposed the architecture, the scoring approach and the trade-offs from the test brief, and I agreed to them. It then wrote most of the code, the tests and the first draft of this README.
 
-The direction was mine: the Samsung-style UI, bringing in OpenWeather, and keeping Open-Meteo for the forecast because OpenWeather's free tier can't supply 7 days or waves. I checked the result by running the app against the live APIs on sunny, rainy and night-time cities.
+The direction was mine: the iPhone-style UI and its separate desktop layout, bringing in OpenWeather, and keeping Open-Meteo for the forecast because OpenWeather's free tier can't supply 7 days or waves. I checked the result by running the app against the live APIs on sunny, rainy and night-time cities.
 
 A couple of things the tests caught along the way: the first version of the "one forecast call per request" test failed because the test was built without the cache, which showed that the deduplication depends on the cache wrapper and not on the resolvers. I left the test in to guard against that.
 
@@ -102,8 +110,8 @@ The tests, type checks and build pass. They use sample weather responses, not li
 | --- | --- | --- |
 | Checking for actual ski slopes or surf beaches | Open-Meteo only provides weather, so a snowy city with no slopes can still score for skiing | Add a places data source and use it to filter activities |
 | Choosing between places with the same name | The top match is used, and its region and country are shown | Search-as-you-type with a list of matches |
-| Saved locations and swiping between them, like the phone app | Nice to have, but not what's being assessed | Store a list in `localStorage` and add a swipeable carousel |
-| Weather alerts, air quality, hourly detail per day | More API calls and UI for little gain against the brief | Add them as extra fields on `Place`; the field resolvers make that cheap |
+| Current location, air quality, moon phase, weather alerts, maps | Each needs another API or browser permission, for little gain against the brief | Add them as extra fields on `Place`; the field resolvers make that cheap |
+| Reordering saved places, and the swipe animation between them | The swipe switches places but doesn't slide; reordering needs drag and drop | A small carousel with pointer events, and drag handles in edit mode |
 | Tests against the live APIs | Slow and unreliable in a normal test run | A small scheduled check that the response formats haven't changed |
 | Login, database, deployment | Not needed to show the core idea | Add when there's something to save or host |
 
@@ -114,5 +122,5 @@ Shortcuts taken:
 - **Scoring uses daily figures**, so a wet night counts the same as a wet afternoon. The hourly data is already there, so I'd score daylight hours only.
 - **The fallback logs a warning on every failed OpenWeather call.** With a bad key that gets noisy. I'd add a circuit breaker that stops trying for a few minutes.
 - **Rain and snow are a few hundred animated DOM elements.** That's fine on modern phones, but a `<canvas>` would be cheaper on low-end devices.
-- **The screen clears while a new city loads.** I'd keep the previous place on screen with a loading indicator.
+- **The screen clears while a place loads for the first time.** Places already seen come from a 10-minute client cache, so switching back is instant. For new ones I'd keep the previous place on screen with a loading indicator.
 - **Logging is just `console`.** I'd use structured logs with request IDs.

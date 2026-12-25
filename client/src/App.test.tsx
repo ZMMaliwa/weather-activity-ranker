@@ -2,11 +2,16 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it, vi } from "vitest";
 import type { Place } from "./api/place.ts";
 import { App } from "./App.tsx";
+import { forgetPlaces } from "./state/usePlace.ts";
+import { forgetSummaries } from "./state/usePlaceSummary.ts";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   localStorage.clear();
+  forgetPlaces();
+  forgetSummaries();
 });
 
 const day = (date: string, score: number | null, reason = "Sunny") => ({ date, score, reason });
@@ -19,13 +24,19 @@ const johannesburg: Place = {
     feelsLikeC: 25.6,
     humidity: 40,
     windKmh: 11,
+    windDirectionDeg: 225,
+    windGustKmh: 34,
+    dewPointC: 9.6,
+    pressureHpa: 1018,
+    visibilityKm: 24,
+    uvIndex: 7,
     condition: "PARTLY_CLOUDY",
     isDay: true,
     source: "OpenWeather",
   },
   hourly: [
-    { time: "2026-01-01T10:00", temperatureC: 24, condition: "CLEAR", precipitationChance: 0, isDay: true },
-    { time: "2026-01-01T11:00", temperatureC: 26, condition: "RAIN", precipitationChance: 70, isDay: true },
+    { time: "2026-01-01T10:00", temperatureC: 24, condition: "CLEAR", precipitationChance: 0, uvIndex: 7, isDay: true },
+    { time: "2026-01-01T11:00", temperatureC: 26, condition: "RAIN", precipitationChance: 70, uvIndex: 4, isDay: true },
   ],
   daily: [
     {
@@ -33,6 +44,7 @@ const johannesburg: Place = {
       condition: "PARTLY_CLOUDY",
       tempMaxC: 27.2,
       tempMinC: 15.8,
+      precipitationMm: 2.2,
       precipitationChance: 30,
       uvIndexMax: 9.4,
       sunrise: "2026-01-01T05:14",
@@ -43,6 +55,7 @@ const johannesburg: Place = {
       condition: "RAIN",
       tempMaxC: 22,
       tempMinC: 14,
+      precipitationMm: 8,
       precipitationChance: 80,
       uvIndexMax: 4,
       sunrise: "2026-01-02T05:15",
@@ -55,41 +68,83 @@ const johannesburg: Place = {
   ],
 };
 
-function search(city: string, body: unknown) {
-  const fetchMock = vi.fn(async () => Response.json(body));
+const durban: Place = {
+  ...johannesburg,
+  location: { name: "Durban", region: "KwaZulu-Natal", country: "South Africa" },
+};
+
+/** A fake API that answers by place name. Anything else isn't found. */
+function stubApi(places: Record<string, Place | Error>) {
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+    const { name } = JSON.parse(String(init?.body)).variables;
+    const match = places[name];
+    if (match instanceof Error) return Response.json({ errors: [{ message: match.message }] });
+    return Response.json({ data: { place: match ?? null } });
+  });
   vi.stubGlobal("fetch", fetchMock);
-  render(<App />);
-  fireEvent.change(screen.getByLabelText("City or town"), { target: { value: city } });
-  fireEvent.click(screen.getByRole("button", { name: "Go" }));
   return fetchMock;
 }
 
-it("shows the current weather for the place", async () => {
-  search("Johannesburg", { data: { place: johannesburg } });
+function searchFor(city: string) {
+  fireEvent.change(screen.getByLabelText("City or town"), { target: { value: city } });
+  fireEvent.submit(screen.getByRole("search"));
+}
+
+const savePlaces = (...queries: string[]) =>
+  localStorage.setItem(
+    "weather-activity-ranker:places",
+    JSON.stringify({ places: queries.map((q) => ({ query: q, label: `${q}, South Africa` })), selected: 0 }),
+  );
+
+it("adds a searched place to the list and shows its weather", async () => {
+  stubApi({ Johannesburg: johannesburg });
+  render(<App />);
+  searchFor("Johannesburg");
+
   expect(await screen.findByRole("heading", { level: 1, name: "Johannesburg" })).toBeTruthy();
   const hero = screen.getByRole("region", { name: "Current conditions" });
   expect(within(hero).getByText("24°")).toBeTruthy();
   expect(within(hero).getByText("Partly cloudy")).toBeTruthy();
-  expect(within(hero).getByText("27° / 16°")).toBeTruthy();
-  expect(within(hero).getByText("Feels like 26°")).toBeTruthy();
-  expect(screen.getByText("Rain likely from 11:00")).toBeTruthy();
-  expect(screen.getByText("Very high")).toBeTruthy();
-  expect(screen.getByText(/Current conditions by/)).toBeTruthy();
+  expect(within(hero).getByText("H:27° L:16°")).toBeTruthy();
+  expect(screen.getByText("Rain expected around 11:00. Wind gusts are up to 34 km/h.")).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("weather-activity-ranker:places")!).places).toEqual([
+    { query: "Johannesburg", label: "Johannesburg, South Africa" },
+  ]);
+});
+
+it("fills the detail tiles", async () => {
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+
+  const tile = (title: string) => screen.getByRole("region", { name: title });
+  expect(within(tile("UV index")).getByText("High")).toBeTruthy();
+  expect(within(tile("UV index")).getByText("Use sun protection until 12:00.")).toBeTruthy();
+  expect(within(tile("Humidity")).getByText("The dew point is 10° right now.")).toBeTruthy();
+  expect(within(tile("Wind")).getByText("225° SW")).toBeTruthy();
+  expect(within(tile("Wind")).getByText("34 km/h")).toBeTruthy();
+  expect(within(tile("Precipitation")).getByText("8 mm expected on Friday.")).toBeTruthy();
+  expect(within(tile("Visibility")).getByText("Perfectly clear view.")).toBeTruthy();
+  expect(screen.getByText(/current conditions by/)).toBeTruthy();
 });
 
 it("lists activities in the order the API ranked them", async () => {
-  search("Johannesburg", { data: { place: johannesburg } });
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
   await screen.findByText("What the week is good for");
-  const names = [...document.querySelectorAll(".activity-name")].map((n) => n.textContent);
+  const names = [...document.querySelectorAll(".activity-name")].map((n) => n.firstChild?.textContent);
   expect(names).toEqual(["Outdoor sightseeing", "Surfing"]);
   expect(screen.getByText("Top pick")).toBeTruthy();
   expect(screen.getByText("Best on Saturday · Dry, mild and sunny")).toBeTruthy();
   expect(screen.getByText("Not available")).toBeTruthy();
-  expect(screen.getByText("No wave data")).toBeTruthy();
 });
 
 it("expands an activity to show each day's score", async () => {
-  search("Johannesburg", { data: { place: johannesburg } });
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
   const row = await screen.findByRole("button", { name: /Outdoor sightseeing/ });
   fireEvent.click(row);
   expect(row.getAttribute("aria-expanded")).toBe("true");
@@ -97,36 +152,54 @@ it("expands an activity to show each day's score", async () => {
   expect(within(days).getAllByRole("listitem")).toHaveLength(2);
 });
 
-it("tells the user when a place isn't found", async () => {
-  search("Zzzz", { data: { place: null } });
+it("switches between saved places with the page dots", async () => {
+  stubApi({ Johannesburg: johannesburg, Durban: durban });
+  savePlaces("Johannesburg", "Durban");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  fireEvent.click(screen.getByRole("button", { name: "Show Durban, South Africa" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Durban" })).toBeTruthy();
+});
+
+it("removes a place in edit mode", async () => {
+  stubApi({ Johannesburg: johannesburg, Durban: durban });
+  savePlaces("Johannesburg", "Durban");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove Johannesburg, South Africa" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Durban" })).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("weather-activity-ranker:places")!).places).toHaveLength(1);
+});
+
+it("tells the user when a place isn't found, and doesn't save it", async () => {
+  stubApi({});
+  render(<App />);
+  searchFor("Zzzz");
   expect(await screen.findByText(/No place found called "Zzzz"/)).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("weather-activity-ranker:places")!).places).toEqual([]);
 });
 
 it("shows the API's error message", async () => {
-  search("Durban", { errors: [{ message: "The weather service isn't responding." }] });
-  expect(await screen.findByText("The weather service isn't responding.")).toBeTruthy();
-});
-
-it("reopens the last place searched", async () => {
-  localStorage.setItem("weather-activity-ranker:last-city", "Johannesburg");
-  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ data: { place: johannesburg } }));
-  vi.stubGlobal("fetch", fetchMock);
+  stubApi({ Durban: new Error("The weather service isn't responding.") });
   render(<App />);
-  expect(await screen.findByRole("heading", { level: 1, name: "Johannesburg" })).toBeTruthy();
-  expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string).variables).toEqual({ name: "Johannesburg" });
+  searchFor("Durban");
+  expect(await screen.findByText("The weather service isn't responding.")).toBeTruthy();
 });
 
 it("paints a rainy night as a dark sky with rain, using the place's own clock", async () => {
   // 20:00 UTC is 22:00 in Johannesburg, well after its 19:02 sunset.
   vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 0, 1, 20, 0));
   const rainyNight: Place = { ...johannesburg, current: { ...johannesburg.current, condition: "RAIN", isDay: false } };
-  search("Johannesburg", { data: { place: rainyNight } });
-  await screen.findByText(/22:00 local time/);
+  stubApi({ Johannesburg: rainyNight });
+  savePlaces("Johannesburg");
+  render(<App />);
+  await screen.findByText(/· 22:00/);
   const sky = screen.getByTestId("sky");
   expect(sky.dataset.phase).toBe("night");
   expect(sky.dataset.weather).toBe("rain");
   expect(sky.querySelectorAll(".drop").length).toBeGreaterThan(0);
   expect(sky.querySelector(".star")).toBeNull();
-  expect(screen.getByText("Sunrise tomorrow at 05:15")).toBeTruthy();
-  vi.restoreAllMocks();
+  // After sunset the sun tile turns to tomorrow's sunrise.
+  expect(within(screen.getByRole("region", { name: "Sunrise" })).getByText("05:15")).toBeTruthy();
 });
