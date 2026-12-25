@@ -1,29 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchCityRanking, type CityRanking } from "./api/cityRanking.ts";
+import { fetchPlace, type Place } from "./api/place.ts";
 
 export type SearchState =
   | { status: "idle" }
-  | { status: "loading" }
+  | { status: "loading"; city: string }
   | { status: "notFound"; city: string }
   | { status: "error"; message: string }
-  | { status: "success"; ranking: CityRanking };
+  | { status: "success"; place: Place };
 
-export function useCityRanking() {
+const LAST_CITY_KEY = "weather-activity-ranker:last-city";
+
+export function usePlace() {
   const [state, setState] = useState<SearchState>({ status: "idle" });
   const request = useRef<AbortController | null>(null);
-
-  useEffect(() => () => request.current?.abort(), []);
 
   const search = useCallback(async (city: string) => {
     // Cancel the previous search so a slow old answer can't replace a newer one.
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
-    setState({ status: "loading" });
+    setState({ status: "loading", city });
     try {
-      const ranking = await fetchCityRanking(city, controller.signal);
+      const place = await fetchPlace(city, controller.signal);
       if (controller.signal.aborted) return;
-      setState(ranking ? { status: "success", ranking } : { status: "notFound", city });
+      if (place) {
+        setState({ status: "success", place });
+        localStorage.setItem(LAST_CITY_KEY, city);
+      } else {
+        setState({ status: "notFound", city });
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
       setState({
@@ -32,6 +37,13 @@ export function useCityRanking() {
       });
     }
   }, []);
+
+  // Like a weather app should, open on the last place you looked at.
+  useEffect(() => {
+    const lastCity = localStorage.getItem(LAST_CITY_KEY);
+    if (lastCity) void search(lastCity);
+    return () => request.current?.abort();
+  }, [search]);
 
   return { state, search };
 }
