@@ -1,0 +1,20 @@
+# Render blueprint: one free web service that serves the page and the API.
+# On Render: New > Blueprint, pick this repository, and apply.
+services:
+  - type: web
+    name: weather-activity-ranker
+    runtime: node
+    plan: free
+    # Dev dependencies are needed for the client build, so NODE_ENV stays unset here.
+    buildCommand: npm ci && npm run build
+    # Production mode keeps stack traces out of error responses.
+    startCommand: NODE_ENV=production npm start -w server
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22.18.0"
+      # Render puts one proxy in front of the app, so trust exactly one hop for
+      # the visitor's address. Each visitor then gets their own rate limit.
+      - key: TRUST_PROXY
+        value: "1"

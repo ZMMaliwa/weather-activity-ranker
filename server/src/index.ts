@@ -1,5 +1,6 @@
-import { startStandaloneServer } from "@apollo/server/standalone";
-import { createApolloServer, rateLimitedContext } from "./graphql/server.ts";
+import { fileURLToPath } from "node:url";
+import { createApp } from "./app.ts";
+import { createApolloServer } from "./graphql/server.ts";
 import { RateLimiter } from "./lib/rateLimiter.ts";
 import { PlaceService } from "./place/placeService.ts";
 import { scorers } from "./scoring/index.ts";
@@ -25,8 +26,16 @@ const server = createApolloServer(service);
 const perMinute = Number(process.env.RATE_LIMIT_PER_MINUTE) || 120;
 const limiter = new RateLimiter(perMinute, 60_000);
 
-const { url } = await startStandaloneServer(server, {
-  listen: { port: Number(process.env.PORT ?? 4000) },
-  context: rateLimitedContext(limiter),
+await server.start();
+const app = createApp(server, limiter, {
+  // Hosts such as Render put one proxy in front; set TRUST_PROXY=1 there so
+  // each visitor gets their own limit instead of sharing the proxy's.
+  trustProxy: Number(process.env.TRUST_PROXY) || 0,
+  corsOrigin: process.env.CORS_ORIGIN || undefined,
+  staticDir: fileURLToPath(new URL("../../client/dist", import.meta.url)),
 });
-console.log(`GraphQL server ready at ${url} (up to ${perMinute} requests a minute per client)`);
+
+const port = Number(process.env.PORT ?? 4000);
+app.listen(port, () => {
+  console.log(`Server ready at http://localhost:${port}/graphql (up to ${perMinute} requests a minute per client)`);
+});

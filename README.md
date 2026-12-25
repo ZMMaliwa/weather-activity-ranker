@@ -11,20 +11,38 @@ npm install
 npm run dev
 ```
 
-The app runs at http://localhost:5173 and the GraphQL API at http://localhost:4000.
+The app runs at http://localhost:5173 and the GraphQL API at http://localhost:4000/graphql.
 
 ```bash
 npm test
 npm run typecheck
 ```
 
-**No API keys.** All weather data, from the current reading to the forecast and the waves behind the surfing score, comes from [Open-Meteo](https://open-meteo.com/), which is free and needs no key. `server/.env` is optional and can be used to configure `PORT` and `RATE_LIMIT_PER_MINUTE`.
+**No API keys.** All weather data, from the current reading to the forecast and the waves behind the surfing score, comes from [Open-Meteo](https://open-meteo.com/), which is free and needs no key. `server/.env` is optional; the settings it can hold are listed under [Deploying](#deploying).
 
-**Building for production.** `npm run build` writes the client to `client/dist`. In development Vite proxies `/graphql` to the API; for a build served elsewhere, set `VITE_API_URL` (e.g. `https://api.example.com/graphql`) when building, or put both behind one reverse proxy that sends `/graphql` to the API.
+## Deploying
+
+In production the server runs as one service: Express serves the built page, the API at `/graphql` and a `/healthz` check for the host. Keeping the page and the API on one origin means one URL to share and no CORS.
+
+```bash
+npm ci
+npm run build
+NODE_ENV=production npm start -w server
+```
+
+`NODE_ENV=production` keeps stack traces out of error responses. The included `render.yaml` sets this up on [Render](https://render.com/)'s free tier: in the Render dashboard choose **New → Blueprint**, pick this repository and apply. Pushes to `main` then redeploy automatically. A free Render service sleeps after 15 minutes without visitors, so the first visit after that takes up to a minute to wake it.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `4000` | The port to listen on. Hosts set it themselves. |
+| `RATE_LIMIT_PER_MINUTE` | `120` | API requests a minute per visitor. Raise it if many people share one address, such as an office or a mobile network. |
+| `TRUST_PROXY` | `0` | How many proxies in front of the app to trust for the visitor's address. Render needs `1` (set in `render.yaml`); without it every visitor shares the proxy's limit. Don't set it higher than the real number of proxies, or visitors could choose their own address. |
+| `CORS_ORIGIN` | unset | Only needed if the page is hosted on another site: the origin allowed to call the API. |
+| `VITE_API_URL` | `/graphql` | Build-time, for the client: the API's address when the page is hosted elsewhere. |
 
 ## Architecture
 
-One repo, two npm workspaces, TypeScript throughout: `server` (Node, Apollo Server) and `client` (React, Vite).
+One repo, two npm workspaces, TypeScript throughout: `server` (Node, Express, Apollo Server) and `client` (React, Vite).
 
 ```text
 React client ──GraphQL──▶ resolvers ──▶ PlaceService ──▶ WeatherProvider (cache → Open-Meteo)
@@ -101,7 +119,7 @@ The app is modelled on the iPhone Weather app.
 
 ### Scaling
 
-Forecasts (including the current reading) are cached in memory for 10 minutes, and locations and search suggestions for 24 hours, and identical requests at the same moment share one upstream call. The rate limit and these caches live in memory, so they're per instance. With several server instances I'd move both to Redis behind the same interfaces, and read the client address from a trusted proxy's forwarded header rather than the socket.
+Forecasts (including the current reading) are cached in memory for 10 minutes, and locations and search suggestions for 24 hours, and identical requests at the same moment share one upstream call. The rate limit and these caches live in memory, so they're per instance. With several server instances I'd move both to Redis behind the same interfaces. Behind a host's proxy the visitor's address comes from the forwarded header, trusting only as many proxies as `TRUST_PROXY` says.
 
 ## Working with AI
 

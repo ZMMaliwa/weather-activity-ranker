@@ -3,6 +3,6 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/graphql": { target: "http://localhost:4000", rewrite: () => "/" } } },
+  server: { proxy: { "/graphql": "http://localhost:4000" } },
   test: { environment: "jsdom" },
 });
