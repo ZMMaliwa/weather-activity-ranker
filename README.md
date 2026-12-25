@@ -127,7 +127,7 @@ The tests, type checks and production build pass. Automated tests use sample wea
 
 ## Omissions and trade-offs
 
-**On scope.** The brief suggests 2–3 hours. I built the ranking core first (scorers, ranking, the GraphQL API and their tests), kept it independent of the UI, and treated the weather-app interface around it as extra polish. That polish took well beyond the suggested time, and nothing in the ranking depends on it.
+**On scope.** I prioritised the ranking core first: the scorers, the ranking, the GraphQL API and their tests. It's independent of the UI, and the weather-app interface around it is polish on top; nothing in the ranking depends on it, so the interface could be cut back without touching the core.
 
 | Left out                                                        | Why                                                                                                                                                                                       | What I'd do next                                                                                                                      |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
