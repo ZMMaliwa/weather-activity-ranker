@@ -36,7 +36,7 @@ NODE_ENV=production npm start -w server
 | --- | --- | --- |
 | `PORT` | `4000` | The port to listen on. Hosts set it themselves. |
 | `RATE_LIMIT_PER_MINUTE` | `120` | API requests a minute per visitor. Raise it if many people share one address, such as an office or a mobile network. |
-| `TRUST_PROXY` | `0` | How many proxies in front of the app to trust for the visitor's address. Render needs `1` (set in `render.yaml`); without it every visitor shares the proxy's limit. Don't set it higher than the real number of proxies, or visitors could choose their own address. |
+| `TRUST_PROXY` | `0` | How many proxies in front of the app to trust for the visitor's address. Render needs `2` (set in `render.yaml`); without it every visitor shares the proxy's limit, and with too few each request looks like a new visitor. Don't set it higher than the real number of proxies, or visitors could choose their own address. |
 | `CORS_ORIGIN` | unset | Only needed if the page is hosted on another site: the origin allowed to call the API. |
 | `VITE_API_URL` | `/graphql` | Build-time, for the client: the API's address when the page is hosted elsewhere. |
 

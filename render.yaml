@@ -14,7 +14,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22.18.0"
-      # Render puts one proxy in front of the app, so trust exactly one hop for
-      # the visitor's address. Each visitor then gets their own rate limit.
+      # Requests reach the app through two proxies on Render (its edge, then its
+      # load balancer), so the visitor's address is two hops back. Trusting
+      # exactly two gives each visitor their own rate limit; a forwarded header
+      # sent by the visitor can't move it, because it sits further left.
       - key: TRUST_PROXY
-        value: "1"
+        value: "2"

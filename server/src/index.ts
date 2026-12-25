@@ -28,7 +28,7 @@ const limiter = new RateLimiter(perMinute, 60_000);
 
 await server.start();
 const app = createApp(server, limiter, {
-  // Hosts such as Render put one proxy in front; set TRUST_PROXY=1 there so
+  // Hosts put proxies in front (two on Render); TRUST_PROXY says how many, so
   // each visitor gets their own limit instead of sharing the proxy's.
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
   corsOrigin: process.env.CORS_ORIGIN || undefined,
