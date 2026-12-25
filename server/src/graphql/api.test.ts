@@ -1,11 +1,10 @@
-import { ApolloServer } from "@apollo/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlaceService } from "../place/placeService.ts";
 import { scorers } from "../scoring/index.ts";
 import { CachedWeatherProvider } from "../weather/cachedProvider.ts";
 import { OpenMeteoProvider } from "../weather/openMeteo.ts";
-import { createResolvers } from "./resolvers.ts";
-import { typeDefs } from "./schema.ts";
+import { MAX_ROOT_FIELDS } from "./limits.ts";
+import { createApolloServer } from "./server.ts";
 
 // Runs the whole server stack with only the network replaced.
 const dates = Array.from({ length: 7 }, (_, i) => `2026-01-0${i + 1}`);
@@ -93,7 +92,7 @@ function run(
   // Wired the same way as index.ts, so the cache is part of what's tested.
   const weather = new CachedWeatherProvider(new OpenMeteoProvider(fakeFetch));
   const service = new PlaceService(weather, scorers);
-  const server = new ApolloServer({ typeDefs, resolvers: createResolvers(service) });
+  const server = createApolloServer(service);
   return server.executeOperation({ query, variables }).then((r) => {
     if (r.body.kind !== "single") throw new Error("unexpected response");
     return { result: JSON.parse(JSON.stringify(r.body.singleResult)), calls };
@@ -217,5 +216,39 @@ describe("place", () => {
     const [error] = (await run("durban", { geocoding })).result.errors;
     expect(error.extensions.code).toBe("WEATHER_UNAVAILABLE");
     expect(error.message).not.toContain("open-meteo");
+  });
+
+  it("reports and logs a forecast failure once, not once per field", async () => {
+    const { result } = await run("durban", { geocoding, marine });
+    expect(result.errors).toHaveLength(1);
+    expect(console.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("limits", () => {
+  const aliases = (n: number) =>
+    `{ ${Array.from({ length: n }, (_, i) => `p${i}: place(name: "durban") { location { name } }`).join(" ")} }`;
+
+  it(`refuses more than ${MAX_ROOT_FIELDS} places in one request, before calling anything`, async () => {
+    const { result, calls } = await run("", { geocoding }, aliases(MAX_ROOT_FIELDS + 1), {});
+    // Apollo reports every validation error under its own code, so check the message is ours.
+    expect(result.errors[0].extensions.code).toBe("GRAPHQL_VALIDATION_FAILED");
+    expect(result.errors[0].message).toBe(`Ask for at most ${MAX_ROOT_FIELDS} places or searches in one request.`);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("counts fields hidden in fragments", async () => {
+    const query = `query { ...A ... on Query { b: searchPlaces(query: "dur") { name } } }
+      fragment A on Query { a: searchPlaces(query: "dur") { name } c: searchPlaces(query: "dur") { name } }`;
+    const { result, calls } = await run("", { geocoding }, query, {});
+    // Apollo reports every validation error under its own code, so check the message is ours.
+    expect(result.errors[0].extensions.code).toBe("GRAPHQL_VALIDATION_FAILED");
+    expect(result.errors[0].message).toBe(`Ask for at most ${MAX_ROOT_FIELDS} places or searches in one request.`);
+    expect(calls).toHaveLength(0);
+  });
+
+  it(`allows ${MAX_ROOT_FIELDS}`, async () => {
+    const { result } = await run("", { geocoding, forecast, marine }, aliases(MAX_ROOT_FIELDS), {});
+    expect(result.errors).toBeUndefined();
   });
 });

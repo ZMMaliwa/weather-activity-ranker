@@ -35,8 +35,9 @@ export function createResolvers(service: PlaceService) {
         return upstream(() => service.searchPlaces(query, limit));
       },
     },
-    // Each field fetches only what it needs, so a client asking for just the
-    // ranking never pays for the current-conditions call.
+    // Each field loads its data only when asked for, so a query for just the
+    // location never fetches a forecast. The forecast is cached and shared, so
+    // asking for several of these still costs one Open-Meteo call.
     Place: {
       utcOffsetSeconds: async ({ location }: PlaceParent) =>
         (await upstream(() => service.forecast(location))).utcOffsetSeconds,
@@ -54,13 +55,22 @@ function badInput(message: string) {
   return new GraphQLError(message, { extensions: { code: "BAD_USER_INPUT" } });
 }
 
+/**
+ * The fields of one place share a cached forecast, so a failure reaches each of
+ * them as the same error object. Log it once, not once per field.
+ */
+const logged = new WeakSet<object>();
+
 /** Turns provider failures into a friendly error without leaking upstream details. */
 async function upstream<T>(load: () => Promise<T>): Promise<T> {
   try {
     return await load();
   } catch (error) {
     if (!(error instanceof WeatherProviderError)) throw error;
-    console.error(error);
+    if (!logged.has(error)) {
+      logged.add(error);
+      console.error(error);
+    }
     throw new GraphQLError("The weather service isn't responding. Try again shortly.", {
       extensions: { code: "WEATHER_UNAVAILABLE" },
     });

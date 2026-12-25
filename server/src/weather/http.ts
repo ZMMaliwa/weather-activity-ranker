@@ -8,8 +8,8 @@ class RetryableError extends Error {}
 /**
  * GETs JSON with a timeout, retrying once on timeouts, network errors and 5xx
  * responses (but not 4xx, which won't change). Any failure becomes a
- * WeatherProviderError, so callers only need to handle one error type. The URL
- * is kept out of the message because it can contain an API key.
+ * WeatherProviderError, so callers only need to handle one error type. Only the
+ * host goes in the message, so query strings never end up in logs.
  */
 export async function getJson<T>(
   fetchFn: typeof fetch,
