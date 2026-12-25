@@ -105,15 +105,21 @@ Forecasts (including the current reading) are cached in memory for 10 minutes, a
 
 ## How AI assisted
 
-I used an AI coding assistant heavily on this project. It proposed the architecture, the scoring approach and the trade-offs from the test brief, and I agreed to them. It then wrote most of the code, the tests and the first draft of this README.
+I used an AI coding assistant as a pair programmer throughout. It generated most of the code, the tests and the first drafts of this README, and it proposed the initial architecture and scoring approach, which I reviewed and kept. My part was deciding what to build, checking what came back in the running app, and deciding what to keep, change or throw away. Some examples of where that changed the result:
 
-The direction was mine: the iPhone-style UI and its separate desktop layout, and using Open-Meteo for everything because it covers the current reading, 7 days and waves with no key. I checked the result by running the app against the live APIs on sunny, rainy and night-time cities.
+- **One weather provider, not two.** An earlier version used OpenWeather for the "right now" reading, with Open-Meteo as a fallback. I had it taken out. Open-Meteo already returns a current reading in the same response as the forecast, so the second API added a key, a quota, a fallback path and readings that didn't quite agree, for no real gain.
+- **Celsius by default.** When I asked for Fahrenheit, the first version guessed the unit from the browser's region. I changed it to Celsius by default with a remembered switch. Predictable beats clever here, and the guess had also made the tests depend on the test browser's locale.
+- **Reviewing the running app, not just the code.** I checked changes in the browser at phone and desktop sizes and sent back what didn't work: detail tiles with too much empty space and then too much height, where the menu button sat, how the drawer opened, and a search dropdown that blended into the list behind it.
+- **Audits before submitting.** I had the whole codebase audited against a checklist (correctness, security, time handling, tests), then had the fixes audited again. That found real bugs, each now fixed with a test that fails without the fix: scrolling the hourly forecast switched place on a phone; a search for the name "id:2643743" could poison the location cache so a saved place showed as "not found" for everyone; Enter could open a suggestion for older text; one GraphQL request could fan out into hundreds of upstream calls; and the "every 10 minutes" refresh actually ran every 20. For that last one I checked that the new test fails against the old code.
+- **Not blaming the code for an outage.** When suggestions stopped appearing, the server logs showed DNS failures and timeouts reaching Open-Meteo rather than a bug. The answer was a quiet retry in the browser, not a rewrite.
 
-A couple of things the tests caught along the way: the first version of the "one forecast call per request" test failed because the test was built without the cache, which showed that the deduplication depends on the cache wrapper and not on the resolvers. I left the test in to guard against that.
+When the assistant got things wrong, the output usually looked plausible rather than obviously broken, which is why I relied on tests, audits and running the app rather than reading the code alone.
 
-The tests, type checks and build pass. They use sample weather responses, not live ones.
+The tests, type checks and build pass. They use sample weather responses, not live ones; I checked behaviour against the live APIs separately.
 
 ## Omissions and trade-offs
+
+**On scope.** The brief suggests 2–3 hours. I built the ranking core first (scorers, ranking, the GraphQL API and their tests), kept it independent of the UI, and treated the weather-app interface around it as extra polish. That polish took well beyond the suggested time, and nothing in the ranking depends on it.
 
 | Left out | Why | What I'd do next |
 | --- | --- | --- |
@@ -121,6 +127,7 @@ The tests, type checks and build pass. They use sample weather responses, not li
 | Current location, air quality, moon phase, weather alerts, maps | Each needs another API or browser permission, for little gain against the brief | Add them as extra fields on `Place`; the field resolvers make that cheap |
 | Reordering saved places, and the swipe animation between them | The swipe switches places but doesn't slide; reordering needs drag and drop | A small carousel with pointer events, and drag handles in edit mode |
 | Tests against the live APIs | Slow and unreliable in a normal test run | A small scheduled check that the response formats haven't changed |
+| Imperial units beyond temperature | Temperature has a °C/°F switch, but wind (km/h), rain (mm), visibility (km) and pressure (hPa) are metric only; temperature was the request, and the rest is more display code than logic | Turn the switch into Metric/Imperial and convert those four for display, the same way temperature is: data stays metric on the server |
 | Login, database, deployment | Not needed to show the core idea | Add when there's something to save or host |
 
 Shortcuts taken:
