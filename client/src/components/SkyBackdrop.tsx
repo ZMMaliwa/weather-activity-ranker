@@ -22,11 +22,14 @@ const PUFFS: { x: number; y: number; size: number; shaded: boolean }[] = [
   { x: 0.55, y: 0.36, size: 0.42, shaded: true },
 ];
 
-/** Three depths: far clouds are small, faint and slow; near ones are big and quicker. */
+/**
+ * Three depths: far clouds are small and faint, near ones big and solid. They
+ * stay where they are and only sway a little, nearer ones a little more.
+ */
 const DEPTHS = [
-  { scale: 0.6, top: [0, 22], duration: [190, 240], opacity: 0.65 },
-  { scale: 0.95, top: [4, 32], duration: [130, 170], opacity: 0.85 },
-  { scale: 1.45, top: [8, 42], duration: [85, 115], opacity: 1 },
+  { scale: 0.6, top: [0, 22], duration: [26, 34], opacity: 0.65 },
+  { scale: 0.95, top: [4, 32], duration: [20, 26], opacity: 0.85 },
+  { scale: 1.45, top: [8, 42], duration: [15, 20], opacity: 1 },
 ] as const;
 
 /** Small seeded generator, so drops and clouds stay put between renders. */
@@ -74,10 +77,11 @@ export function SkyBackdrop({ scene }: { scene: SkyScene }) {
       return {
         depth: i % DEPTHS.length,
         width: 380 * depth.scale * spread,
+        // Spread evenly across the width, with a little jitter, so none sits alone.
+        left: `${((i + between(random, 0.1, 0.9)) / scene.clouds) * 115 - 30}%`,
         top: `${between(random, depth.top[0], depth.top[1] * spread)}%`,
         opacity: depth.opacity,
         duration,
-        // A negative delay starts each cloud part-way across instead of off-screen.
         delay: -between(random, 0, duration),
       };
     }).sort((a, b) => a.depth - b.depth);
@@ -181,6 +185,7 @@ export function SkyBackdrop({ scene }: { scene: SkyScene }) {
           key={i}
           className={`cloud cloud-depth-${cloud.depth}`}
           style={{
+            left: cloud.left,
             top: cloud.top,
             width: cloud.width,
             height: cloud.width * 0.6,
