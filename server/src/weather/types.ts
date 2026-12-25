@@ -70,6 +70,8 @@ export interface CurrentConditions {
 }
 
 export interface Forecast {
+  /** The place's offset from UTC, so clients can work out its local time. */
+  utcOffsetSeconds: number;
   current: CurrentConditions;
   /** The next 24 hours, starting with the current one. */
   hours: HourWeather[];

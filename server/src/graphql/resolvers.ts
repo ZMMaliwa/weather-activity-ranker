@@ -26,6 +26,8 @@ export function createResolvers(service: PlaceService) {
     // Each field fetches only what it needs, so a client asking for just the
     // ranking never pays for the current-conditions call.
     Place: {
+      utcOffsetSeconds: async ({ location }: PlaceParent) =>
+        (await upstream(() => service.forecast(location))).utcOffsetSeconds,
       current: ({ location }: PlaceParent) => upstream(() => service.current(location)),
       hourly: async ({ location }: PlaceParent) =>
         (await upstream(() => service.forecast(location))).hours,

@@ -80,6 +80,8 @@ export const typeDefs = `#graphql
 
   type Place {
     location: Location!
+    "Offset from UTC in seconds, for working out the place's local time"
+    utcOffsetSeconds: Int!
     current: CurrentConditions!
     "The next 24 hours"
     hourly: [HourForecast!]!

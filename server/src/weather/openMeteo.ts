@@ -29,6 +29,7 @@ interface GeocodingResponse {
 }
 
 interface ForecastResponse {
+  utc_offset_seconds: number;
   current: {
     time: string;
     temperature_2m: number;
@@ -119,6 +120,7 @@ export class OpenMeteoProvider implements WeatherProvider {
     const { current } = forecast;
 
     return {
+      utcOffsetSeconds: forecast.utc_offset_seconds ?? 0,
       current: {
         temperatureC: current.temperature_2m,
         feelsLikeC: current.apparent_temperature,

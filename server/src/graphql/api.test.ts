@@ -18,6 +18,7 @@ const geocoding = {
   results: [{ name: "Durban", admin1: "KwaZulu-Natal", country: "South Africa", latitude: -29.86, longitude: 31.03 }],
 };
 const forecast = {
+  utc_offset_seconds: 7200,
   current: {
     time: "2026-01-01T10:15",
     temperature_2m: 24.5,
@@ -55,6 +56,7 @@ const marine = { daily: { time: dates, wave_height_max: each(1.5), wave_period_m
 const PLACE_QUERY = `query ($name: String!) {
   place(name: $name) {
     location { name region }
+    utcOffsetSeconds
     current { temperatureC condition isDay source }
     hourly { time condition precipitationChance }
     daily { date condition tempMaxC sunrise }
@@ -110,7 +112,8 @@ describe("place", () => {
 
   it("maps current, hourly and daily weather into our own types", async () => {
     const { result } = await run("durban", { geocoding, forecast, marine });
-    const { current, hourly, daily } = result.data.place;
+    const { current, hourly, daily, utcOffsetSeconds } = result.data.place;
+    expect(utcOffsetSeconds).toBe(7200);
     expect(current).toEqual({ temperatureC: 24.5, condition: "PARTLY_CLOUDY", isDay: true, source: "Open-Meteo" });
     expect(daily).toHaveLength(7);
     expect(daily[0]).toEqual({ date: "2026-01-01", condition: "CLEAR", tempMaxC: 26, sunrise: "2026-01-01T05:00" });
