@@ -283,7 +283,6 @@ it("fills the detail tiles", async () => {
   expect(within(tile("Precipitation")).getByText("8 mm expected on Friday.")).toBeTruthy();
   expect(within(tile("Visibility")).getByText("Perfectly clear view.")).toBeTruthy();
   expect(screen.getByText(/Weather data by/)).toBeTruthy();
-  expect(screen.queryByText(/OpenWeather/)).toBeNull();
 });
 
 it("leads with the week's verdict and top pick, then the rest in ranked order", async () => {

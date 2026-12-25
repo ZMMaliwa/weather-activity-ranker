@@ -105,15 +105,33 @@ Forecasts (including the current reading) are cached in memory for 10 minutes, a
 
 ## How AI assisted
 
-I used an AI coding assistant as a pair programmer throughout. It generated most of the code, the tests and the first drafts of this README, and it proposed the initial architecture and scoring approach, which I reviewed and kept. My part was deciding what to build, checking what came back in the running app, and deciding what to keep, change or throw away. Some examples of where that changed the result:
+I used an AI coding assistant as a development assistant and pair programmer across the whole project.
 
-- **One weather provider, not two.** An earlier version used OpenWeather for the "right now" reading, with Open-Meteo as a fallback. I had it taken out. Open-Meteo already returns a current reading in the same response as the forecast, so the second API added a key, a quota, a fallback path and readings that didn't quite agree, for no real gain.
-- **Celsius by default.** When I asked for Fahrenheit, the first version guessed the unit from the browser's region. I changed it to Celsius by default with a remembered switch. Predictable beats clever here, and the guess had also made the tests depend on the test browser's locale.
-- **Reviewing the running app, not just the code.** I checked changes in the browser at phone and desktop sizes and sent back what didn't work: detail tiles with too much empty space and then too much height, where the menu button sat, how the drawer opened, and a search dropdown that blended into the list behind it.
-- **Audits before submitting.** I had the whole codebase audited against a checklist (correctness, security, time handling, tests), then had the fixes audited again. That found real bugs, each now fixed with a test that fails without the fix: scrolling the hourly forecast switched place on a phone; a search for the name "id:2643743" could poison the location cache so a saved place showed as "not found" for everyone; Enter could open a suggestion for older text; one GraphQL request could fan out into hundreds of upstream calls; and the "every 10 minutes" refresh actually ran every 20. For that last one I checked that the new test fails against the old code.
+**What I used it for**
+
+- **Exploring architectural approaches.** It proposed the initial structure (providers behind interfaces, pure scorers, a `PlaceService`, field resolvers) and the scoring approach, which I reviewed against the brief and kept.
+- **Generating implementations.** It wrote much of the code, including the activity-scoring algorithms, the GraphQL API and the React UI, from my direction.
+- **Writing tests.** Unit and integration tests for the scorers, the API, the cache, the rate limiter and the UI.
+- **Debugging.** For example, tracing why search suggestions stopped appearing.
+- **Reviewing code.** Two full audits for correctness, security, performance and time handling: one of the whole codebase, and one of the fixes that came out of it.
+
+**How I evaluated its output**
+
+I didn't accept suggestions as they came. I challenged decisions, checked the running app and verified fixes with tests. Some examples:
+
+- **Changing a decision.** When I asked for Fahrenheit, the first version guessed the unit from the browser's region. I changed it to Celsius by default with a remembered switch: predictable behaviour mattered more than a clever guess, and the guess had also made the tests depend on the test browser's locale.
+- **Reviewing the application in the browser.** I checked changes at phone and desktop sizes and sent back what didn't work: detail tiles with too much empty space and then too much height, where the menu button sat, how the drawer opened, and a search dropdown that blended into the list behind it.
+- **Acting on the audits.** They found real bugs, and each one is now fixed with a test that fails without the fix:
+  - scrolling the hourly forecast switched place on a phone;
+  - a search for the name "id:2643743" could poison the location cache, so a saved place showed as "not found" for everyone;
+  - Enter could open a suggestion for older text;
+  - one GraphQL request could fan out into hundreds of upstream calls;
+  - the "every 10 minutes" refresh actually ran every 20. For that one I checked that the new test fails against the old code.
 - **Not blaming the code for an outage.** When suggestions stopped appearing, the server logs showed DNS failures and timeouts reaching Open-Meteo rather than a bug. The answer was a quiet retry in the browser, not a rewrite.
 
-When the assistant got things wrong, the output usually looked plausible rather than obviously broken, which is why I relied on tests, audits and running the app rather than reading the code alone.
+When the assistant got something wrong, the output usually looked plausible rather than obviously broken. That's why I relied on tests, audits and the running app rather than on reading the code alone.
+
+For me, AI is a productivity multiplier: it let me move faster, explore options and raise the quality bar. I remain responsible for the technical decisions and for what's in this repository.
 
 The tests, type checks and build pass. They use sample weather responses, not live ones; I checked behaviour against the live APIs separately.
 
