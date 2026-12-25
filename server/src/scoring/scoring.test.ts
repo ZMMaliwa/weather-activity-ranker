@@ -7,13 +7,18 @@ import { surfing } from "./surfing.ts";
 
 const niceDay: DayWeather = {
   date: "2026-01-01",
+  condition: "CLEAR",
   tempMaxC: 23,
   tempMinC: 15,
   precipitationMm: 0,
+  precipitationChance: 0,
   snowfallCm: 0,
   snowDepthCm: 0,
   windMaxKmh: 12,
   sunshineHours: 10,
+  uvIndexMax: 6,
+  sunrise: null,
+  sunset: null,
   waves: null,
 };
 const day = (overrides: Partial<DayWeather> = {}): DayWeather => ({ ...niceDay, ...overrides });

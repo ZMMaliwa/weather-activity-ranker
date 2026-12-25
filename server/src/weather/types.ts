@@ -1,4 +1,4 @@
-/** Domain types. Nothing here should know about Open-Meteo's response format. */
+/** Domain types. Nothing here should know about any provider's response format. */
 
 export interface Location {
   name: string;
@@ -8,6 +8,20 @@ export interface Location {
   longitude: number;
 }
 
+/**
+ * A small, provider-neutral set of conditions. Each provider maps its own codes
+ * onto these, so the client never has to know where the data came from.
+ */
+export type Condition =
+  | "CLEAR"
+  | "PARTLY_CLOUDY"
+  | "CLOUDY"
+  | "FOG"
+  | "DRIZZLE"
+  | "RAIN"
+  | "SNOW"
+  | "THUNDERSTORM";
+
 export interface Waves {
   heightM: number;
   periodS: number;
@@ -16,23 +30,64 @@ export interface Waves {
 export interface DayWeather {
   /** ISO date in the location's own timezone. */
   date: string;
+  condition: Condition;
   tempMaxC: number;
   tempMinC: number;
   precipitationMm: number;
+  /** 0-100, null when the provider doesn't say. */
+  precipitationChance: number | null;
   snowfallCm: number;
   snowDepthCm: number;
   windMaxKmh: number;
   sunshineHours: number;
+  uvIndexMax: number | null;
+  /** Local time, e.g. "2026-01-01T05:33". */
+  sunrise: string | null;
+  sunset: string | null;
   /** null when there is no wave data, e.g. inland. */
   waves: Waves | null;
 }
 
-export interface WeatherProvider {
-  findLocation(name: string): Promise<Location | null>;
-  getForecast(location: Location): Promise<DayWeather[]>;
+export interface HourWeather {
+  /** Local time, e.g. "2026-01-01T14:00". */
+  time: string;
+  temperatureC: number;
+  condition: Condition;
+  precipitationChance: number | null;
+  isDay: boolean;
 }
 
-/** The upstream weather service failed or sent something we can't use. */
+export interface CurrentConditions {
+  temperatureC: number;
+  feelsLikeC: number;
+  /** Relative humidity, 0-100. */
+  humidity: number;
+  windKmh: number;
+  condition: Condition;
+  isDay: boolean;
+  /** Who supplied the reading, for attribution. */
+  source: string;
+}
+
+export interface Forecast {
+  current: CurrentConditions;
+  /** The next 24 hours, starting with the current one. */
+  hours: HourWeather[];
+  /** Today plus the following six days. */
+  days: DayWeather[];
+}
+
+export interface WeatherProvider {
+  findLocation(name: string): Promise<Location | null>;
+  getForecast(location: Location): Promise<Forecast>;
+}
+
+/** Anything that can tell us what it's like outside right now. */
+export interface CurrentConditionsProvider {
+  getCurrent(location: Location): Promise<CurrentConditions>;
+}
+
+/** An upstream weather service failed or sent something we can't use. */
 export class WeatherProviderError extends Error {
   override name = "WeatherProviderError";
 }
