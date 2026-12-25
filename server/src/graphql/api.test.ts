@@ -64,7 +64,7 @@ const PLACE_QUERY = `query ($name: String!) {
   place(name: $name) {
     location { name region }
     utcOffsetSeconds
-    current { temperatureC condition isDay source windDirectionDeg dewPointC visibilityKm }
+    current { temperatureC condition isDay windDirectionDeg dewPointC visibilityKm }
     hourly { time condition precipitationChance uvIndex }
     daily { date condition tempMaxC sunrise }
     activities { activity averageScore days { date score } }
@@ -92,8 +92,7 @@ function run(
   }) as typeof fetch;
   // Wired the same way as index.ts, so the cache is part of what's tested.
   const weather = new CachedWeatherProvider(new OpenMeteoProvider(fakeFetch));
-  const current = { getCurrent: async (l: any) => (await weather.getForecast(l)).current };
-  const service = new PlaceService(weather, current, scorers);
+  const service = new PlaceService(weather, scorers);
   const server = new ApolloServer({ typeDefs, resolvers: createResolvers(service) });
   return server.executeOperation({ query, variables }).then((r) => {
     if (r.body.kind !== "single") throw new Error("unexpected response");
@@ -128,7 +127,6 @@ describe("place", () => {
       temperatureC: 24.5,
       condition: "PARTLY_CLOUDY",
       isDay: true,
-      source: "Open-Meteo",
       windDirectionDeg: 90,
       dewPointC: 18,
       visibilityKm: 24,

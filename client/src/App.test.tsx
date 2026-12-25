@@ -32,7 +32,6 @@ const johannesburg: Place = {
     uvIndex: 7,
     condition: "PARTLY_CLOUDY",
     isDay: true,
-    source: "OpenWeather",
   },
   hourly: [
     { time: "2026-01-01T10:00", temperatureC: 24, condition: "CLEAR", precipitationChance: 0, uvIndex: 7, isDay: true },
@@ -199,7 +198,8 @@ it("fills the detail tiles", async () => {
   expect(within(tile("Wind")).getByText("34 km/h")).toBeTruthy();
   expect(within(tile("Precipitation")).getByText("8 mm expected on Friday.")).toBeTruthy();
   expect(within(tile("Visibility")).getByText("Perfectly clear view.")).toBeTruthy();
-  expect(screen.getByText(/current conditions by/)).toBeTruthy();
+  expect(screen.getByText(/Weather data by/)).toBeTruthy();
+  expect(screen.queryByText(/OpenWeather/)).toBeNull();
 });
 
 it("leads with the week's verdict and top pick, then the rest in ranked order", async () => {

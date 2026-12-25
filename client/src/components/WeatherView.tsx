@@ -34,13 +34,7 @@ export function WeatherView({ place, localMinutes }: { place: Place; localMinute
         <PressureTile place={place} />
       </div>
       <footer className="attribution">
-        Weather for {place.location.name}. Forecast by <a href="https://open-meteo.com/">Open-Meteo.com</a>
-        {place.current.source === "OpenWeather" && (
-          <>
-            , current conditions by <a href="https://openweathermap.org/">OpenWeather</a>
-          </>
-        )}
-        .
+        Weather for {place.location.name}. Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>.
       </footer>
     </>
   );

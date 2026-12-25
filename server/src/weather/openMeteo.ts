@@ -156,7 +156,6 @@ export class OpenMeteoProvider implements WeatherProvider {
         uvIndex: current.uv_index ?? null,
         condition: conditionFromWmo(current.weather_code),
         isDay: current.is_day === 1,
-        source: "Open-Meteo",
       },
       hours: toHours(forecast, current.time),
       days: toDays(forecast, waves),

@@ -26,7 +26,6 @@ export interface CurrentConditions {
   uvIndex: number | null;
   condition: Condition;
   isDay: boolean;
-  source: string;
 }
 
 export interface HourForecast {
@@ -97,7 +96,7 @@ const PLACE_QUERY = `
       utcOffsetSeconds
       current {
         temperatureC feelsLikeC humidity windKmh windDirectionDeg windGustKmh
-        dewPointC pressureHpa visibilityKm uvIndex condition isDay source
+        dewPointC pressureHpa visibilityKm uvIndex condition isDay
       }
       hourly { time temperatureC condition precipitationChance uvIndex isDay }
       daily {

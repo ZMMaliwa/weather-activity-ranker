@@ -1,11 +1,5 @@
 import { TtlCache } from "../lib/ttlCache.ts";
-import type {
-  CurrentConditions,
-  CurrentConditionsProvider,
-  Forecast,
-  Location,
-  WeatherProvider,
-} from "./types.ts";
+import type { Forecast, Location, WeatherProvider } from "./types.ts";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -35,16 +29,5 @@ export class CachedWeatherProvider implements WeatherProvider {
 
   getForecast(location: Location) {
     return this.forecasts.getOrLoad(coordinates(location), () => this.inner.getForecast(location));
-  }
-}
-
-/** Current readings go stale faster than forecasts, hence the shorter lifetime. */
-export class CachedCurrentProvider implements CurrentConditionsProvider {
-  private readonly readings = new TtlCache<CurrentConditions>(10 * MINUTE);
-
-  constructor(private readonly inner: CurrentConditionsProvider) {}
-
-  getCurrent(location: Location) {
-    return this.readings.getOrLoad(coordinates(location), () => this.inner.getCurrent(location));
   }
 }

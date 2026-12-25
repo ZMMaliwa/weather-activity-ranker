@@ -50,7 +50,7 @@ export function Hero({ place, localMinutes }: { place: Place; localMinutes: numb
         <p className="hero-temp">{degrees(current.temperatureC)}</p>
         <p className="hero-condition">{condition}</p>
         {today && (
-          // The live reading can come from a different source than the forecast,
+          // The 15-minute live reading can fall outside the hourly-based daily range,
           // so stretch today's range to include it rather than show 24° with H:23°.
           <p className="hero-range">
             H:{degrees(Math.max(today.tempMaxC, current.temperatureC))} L:

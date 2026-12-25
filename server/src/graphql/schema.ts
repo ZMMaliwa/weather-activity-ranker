@@ -44,8 +44,6 @@ export const typeDefs = `#graphql
     uvIndex: Float
     condition: Condition!
     isDay: Boolean!
-    "Which service supplied the reading"
-    source: String!
   }
 
   type HourForecast {

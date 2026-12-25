@@ -1,12 +1,6 @@
 import { rankActivities, type RankedActivity } from "../ranking/rankActivities.ts";
 import type { ActivityScorer } from "../scoring/types.ts";
-import type {
-  CurrentConditions,
-  CurrentConditionsProvider,
-  Forecast,
-  Location,
-  WeatherProvider,
-} from "../weather/types.ts";
+import type { CurrentConditions, Forecast, Location, WeatherProvider } from "../weather/types.ts";
 
 /**
  * The one place the GraphQL layer talks to. Each method is independent, so a
@@ -17,7 +11,6 @@ import type {
 export class PlaceService {
   constructor(
     private readonly weather: WeatherProvider,
-    private readonly currentConditions: CurrentConditionsProvider,
     private readonly scorers: ActivityScorer[],
   ) {}
 
@@ -34,8 +27,9 @@ export class PlaceService {
     return this.weather.getForecast(location);
   }
 
-  current(location: Location): Promise<CurrentConditions> {
-    return this.currentConditions.getCurrent(location);
+  /** The forecast already carries a current reading, so this costs no extra call. */
+  async current(location: Location): Promise<CurrentConditions> {
+    return (await this.forecast(location)).current;
   }
 
   async rankActivities(location: Location): Promise<RankedActivity[]> {

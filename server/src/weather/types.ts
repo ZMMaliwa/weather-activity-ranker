@@ -68,7 +68,7 @@ export interface CurrentConditions {
   /** Relative humidity, 0-100. */
   humidity: number;
   windKmh: number;
-  /** Where the wind blows from, 0-360 with 0 as north. The fields below are null when a provider doesn't report them. */
+  /** Where the wind blows from, 0-360 with 0 as north. The fields below are null when Open-Meteo doesn't report them. */
   windDirectionDeg: number | null;
   windGustKmh: number | null;
   dewPointC: number | null;
@@ -77,8 +77,6 @@ export interface CurrentConditions {
   uvIndex: number | null;
   condition: Condition;
   isDay: boolean;
-  /** Who supplied the reading, for attribution. */
-  source: string;
 }
 
 export interface Forecast {
@@ -98,11 +96,6 @@ export interface WeatherProvider {
   searchLocations(query: string, limit: number): Promise<Location[]>;
   findLocationById(id: string): Promise<Location | null>;
   getForecast(location: Location): Promise<Forecast>;
-}
-
-/** Anything that can tell us what it's like outside right now. */
-export interface CurrentConditionsProvider {
-  getCurrent(location: Location): Promise<CurrentConditions>;
 }
 
 /** An upstream weather service failed or sent something we can't use. */

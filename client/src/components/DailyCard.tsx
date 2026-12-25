@@ -14,7 +14,7 @@ interface Props {
  * can compare days at a glance. Today also gets a dot for the current temperature.
  */
 export function DailyCard({ days: forecast, currentTempC }: Props) {
-  // Stretch today to include the live reading, which may come from another source.
+  // Stretch today to include the live reading, which can fall outside the daily range.
   const days = forecast.map((day, i) =>
     i === 0
       ? { ...day, tempMaxC: Math.max(day.tempMaxC, currentTempC), tempMinC: Math.min(day.tempMinC, currentTempC) }
