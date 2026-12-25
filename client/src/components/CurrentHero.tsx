@@ -2,7 +2,12 @@ import type { Place } from "../api/place.ts";
 import { conditionLabel, degrees } from "../format.ts";
 import { WeatherIcon } from "./Icons.tsx";
 
-export function CurrentHero({ place }: { place: Place }) {
+function clock(minutes: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+export function CurrentHero({ place, localMinutes }: { place: Place; localMinutes: number | null }) {
   const { current, daily, location } = place;
   const today = daily[0];
   return (
@@ -20,7 +25,10 @@ export function CurrentHero({ place }: { place: Place }) {
         )}
         <span>Feels like {degrees(current.feelsLikeC)}</span>
       </p>
-      <p className="hero-region">{[location.region, location.country].filter(Boolean).join(", ")}</p>
+      <p className="hero-region">
+        {[location.region, location.country].filter(Boolean).join(", ")}
+        {localMinutes !== null && <> · {clock(localMinutes)} local time</>}
+      </p>
     </section>
   );
 }

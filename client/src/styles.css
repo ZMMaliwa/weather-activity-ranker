@@ -1,10 +1,11 @@
-/* Styled after the One UI weather app: a full-bleed sky, a big thin temperature
-   and frosted cards. Colours are driven by the sky-* class set on <body>. */
+/* Styled after the One UI weather app: a full-bleed animated sky, a big thin
+   temperature and frosted cards. The sky itself is drawn by SkyBackdrop. */
 
 :root {
   --text: #ffffff;
   --muted: rgba(255, 255, 255, 0.72);
-  --card: rgba(255, 255, 255, 0.16);
+  /* A light frost over a slight dark tint, so text stays readable over white clouds. */
+  --card: linear-gradient(rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.13)), rgba(16, 28, 46, 0.2);
   --card-line: rgba(255, 255, 255, 0.14);
   --good: #7ee2a8;
   --fair: #ffd36e;
@@ -21,21 +22,12 @@
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--sky);
-  background-attachment: fixed;
-  transition: background 0.6s ease;
+  background: #2b7bd6;
 }
 
-.sky-clear-day   { --sky: linear-gradient(180deg, #2b7bd6 0%, #4f9be6 45%, #86c0f0 100%); }
-.sky-cloudy-day  { --sky: linear-gradient(180deg, #5f7387 0%, #7d8fa1 50%, #a3b1bf 100%); }
-.sky-rain-day    { --sky: linear-gradient(180deg, #3b4d61 0%, #55687c 50%, #77899b 100%); }
-.sky-snow-day    { --sky: linear-gradient(180deg, #6e8cab 0%, #93abc4 50%, #c4d3e2 100%); }
-.sky-clear-night { --sky: linear-gradient(180deg, #0a1633 0%, #16274f 55%, #2c3f6e 100%); }
-.sky-cloudy-night,
-.sky-rain-night  { --sky: linear-gradient(180deg, #161d2a 0%, #262f42 55%, #3a4560 100%); }
-.sky-snow-night  { --sky: linear-gradient(180deg, #1d2a40 0%, #33435f 55%, #556683 100%); }
-
 .app {
+  position: relative;
+  z-index: 1;
   max-width: 30rem;
   margin: 0 auto;
   padding: 0 1rem 2rem;
@@ -142,7 +134,7 @@ body {
 
 /* ---------- Current conditions ---------- */
 
-.hero { padding: 1.75rem 0.25rem 1.5rem; }
+.hero { padding: 1.75rem 0.25rem 1.5rem; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.18); }
 .hero-main { display: flex; align-items: center; justify-content: space-between; }
 .hero-temp {
   margin: 0;
@@ -317,7 +309,147 @@ main { display: flex; flex-direction: column; gap: 0.75rem; }
 footer { margin-top: 1.5rem; color: var(--muted); font-size: 0.8rem; text-align: center; }
 footer a { color: inherit; }
 
+/* ---------- Sunrise and sunset arc ---------- */
+
+.sun-arc-graphic { display: block; width: 100%; max-width: 22rem; margin: 0 auto; overflow: visible; }
+.sun-arc-track { fill: none; stroke: rgba(255, 255, 255, 0.4); stroke-width: 2; stroke-dasharray: 4 6; }
+.sun-arc-done { fill: none; stroke: #ffd36e; stroke-width: 2.5; stroke-linecap: round; }
+.sun-arc-horizon { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1; }
+.sun-arc-sun { fill: #ffd36e; }
+.sun-arc-glow { fill: rgba(255, 211, 110, 0.3); }
+.sun-arc-times { display: flex; justify-content: space-between; margin-top: 0.4rem; }
+.sun-arc-times > span { display: flex; flex-direction: column; }
+.sun-arc-times > span:last-child { text-align: right; }
+.sun-arc-times .muted { font-size: 0.8rem; }
+.sun-arc-times strong { font-size: 1.15rem; font-weight: 500; }
+
+/* ---------- The sky ---------- */
+
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition: background 1s ease;
+}
+
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
+  animation: twinkle ease-in-out infinite alternate;
+}
+@keyframes twinkle { from { opacity: 0.25; } to { opacity: 1; } }
+
+.sun {
+  position: absolute;
+  top: -9rem;
+  right: -7rem;
+  width: 22rem;
+  height: 22rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 170, 0.95) 0 14%, rgba(255, 214, 120, 0.45) 26%, rgba(255, 214, 120, 0) 66%);
+  animation: glow 6s ease-in-out infinite alternate;
+}
+/* At dawn and dusk the sun sits low and warm near the horizon. */
+.sun-low {
+  top: auto;
+  bottom: -10rem;
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+  background: radial-gradient(circle, rgba(255, 196, 120, 0.95) 0 12%, rgba(255, 150, 90, 0.5) 30%, rgba(255, 150, 90, 0) 68%);
+}
+@keyframes glow { from { scale: 1; } to { scale: 1.06; } }
+
+.moon {
+  position: absolute;
+  top: 4.5rem;
+  right: 12%;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fffaf0, #e7dfc8 70%);
+  box-shadow: 0 0 40px 12px rgba(240, 232, 205, 0.22), 0 0 120px 40px rgba(170, 190, 255, 0.12);
+}
+
+.cloud {
+  position: absolute;
+  left: 0;
+  fill: rgba(255, 255, 255, 0.7);
+  filter: blur(1.5px);
+  animation: drift linear infinite;
+}
+.phase-night .cloud { fill: rgba(150, 162, 190, 0.32); }
+.phase-dawn .cloud,
+.phase-dusk .cloud { fill: rgba(255, 214, 200, 0.55); }
+.cloud-dark,
+.phase-night .cloud-dark,
+.phase-dawn .cloud-dark,
+.phase-dusk .cloud-dark { fill: rgba(52, 60, 76, 0.85); }
+.phase-night .cloud-dark { fill: rgba(62, 70, 90, 0.75); }
+@keyframes drift {
+  from { transform: translateX(-45vw); }
+  to { transform: translateX(110vw); }
+}
+
+.fog {
+  position: absolute;
+  left: -50%;
+  width: 200%;
+  height: 22%;
+  background: linear-gradient(90deg, transparent, rgba(235, 240, 245, 0.35), transparent 40%, rgba(235, 240, 245, 0.3) 70%, transparent);
+  filter: blur(18px);
+  animation: fog-drift 40s ease-in-out infinite alternate;
+}
+.fog-1 { top: 30%; }
+.fog-2 { top: 52%; animation-duration: 55s; animation-direction: alternate-reverse; }
+.fog-3 { top: 74%; animation-duration: 48s; }
+.phase-night .fog { opacity: 0.4; }
+@keyframes fog-drift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+
+.rain { position: absolute; inset: -10% -10% 0; }
+.rain-slanted { rotate: 12deg; }
+.drop {
+  position: absolute;
+  top: -30px;
+  width: 1.5px;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, rgba(200, 225, 255, 0), rgba(200, 225, 255, 0.9));
+  animation: fall linear infinite;
+}
+@keyframes fall { to { transform: translateY(115vh); } }
+
+.flake {
+  position: absolute;
+  top: -10px;
+  border-radius: 50%;
+  background: #ffffff;
+  filter: blur(0.6px);
+  animation: snow linear infinite;
+}
+@keyframes snow {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(18px, 55vh); }
+  100% { transform: translate(-6px, 110vh); }
+}
+
+.lightning {
+  position: absolute;
+  inset: 0;
+  background: rgba(225, 232, 255, 0.85);
+  opacity: 0;
+  animation: flash 9s infinite;
+}
+@keyframes flash {
+  0%, 61%, 63.5%, 66%, 100% { opacity: 0; }
+  62%, 65% { opacity: 0.55; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  body { transition: none; }
+  .sky, .sky * { animation: none !important; transition: none !important; }
+  .lightning { display: none; }
   .spinner { animation-duration: 2s; }
 }

@@ -56,6 +56,7 @@ export interface RankedActivity {
 
 export interface Place {
   location: { name: string; region: string | null; country: string | null };
+  utcOffsetSeconds: number;
   current: CurrentConditions;
   hourly: HourForecast[];
   daily: DayForecast[];
@@ -66,6 +67,7 @@ const QUERY = `
   query Place($name: String!) {
     place(name: $name) {
       location { name region country }
+      utcOffsetSeconds
       current { temperatureC feelsLikeC humidity windKmh condition isDay source }
       hourly { time temperatureC condition precipitationChance isDay }
       daily { date condition tempMaxC tempMinC precipitationChance uvIndexMax sunrise sunset }

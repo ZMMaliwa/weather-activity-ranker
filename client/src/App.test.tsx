@@ -13,6 +13,7 @@ const day = (date: string, score: number | null, reason = "Sunny") => ({ date, s
 
 const johannesburg: Place = {
   location: { name: "Johannesburg", region: "Gauteng", country: "South Africa" },
+  utcOffsetSeconds: 7200,
   current: {
     temperatureC: 24.4,
     feelsLikeC: 25.6,
@@ -36,6 +37,16 @@ const johannesburg: Place = {
       uvIndexMax: 9.4,
       sunrise: "2026-01-01T05:14",
       sunset: "2026-01-01T19:02",
+    },
+    {
+      date: "2026-01-02",
+      condition: "RAIN",
+      tempMaxC: 22,
+      tempMinC: 14,
+      precipitationChance: 80,
+      uvIndexMax: 4,
+      sunrise: "2026-01-02T05:15",
+      sunset: "2026-01-02T19:02",
     },
   ],
   activities: [
@@ -103,4 +114,19 @@ it("reopens the last place searched", async () => {
   render(<App />);
   expect(await screen.findByRole("heading", { level: 1, name: "Johannesburg" })).toBeTruthy();
   expect(JSON.parse(fetchMock.mock.calls[0]![1]!.body as string).variables).toEqual({ name: "Johannesburg" });
+});
+
+it("paints a rainy night as a dark sky with rain, using the place's own clock", async () => {
+  // 20:00 UTC is 22:00 in Johannesburg, well after its 19:02 sunset.
+  vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 0, 1, 20, 0));
+  const rainyNight: Place = { ...johannesburg, current: { ...johannesburg.current, condition: "RAIN", isDay: false } };
+  search("Johannesburg", { data: { place: rainyNight } });
+  await screen.findByText(/22:00 local time/);
+  const sky = screen.getByTestId("sky");
+  expect(sky.dataset.phase).toBe("night");
+  expect(sky.dataset.weather).toBe("rain");
+  expect(sky.querySelectorAll(".drop").length).toBeGreaterThan(0);
+  expect(sky.querySelector(".star")).toBeNull();
+  expect(screen.getByText("Sunrise tomorrow at 05:15")).toBeTruthy();
+  vi.restoreAllMocks();
 });

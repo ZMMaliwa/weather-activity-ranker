@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import type { CurrentConditions } from "./api/place.ts";
 import { ActivitiesCard } from "./components/ActivitiesCard.tsx";
 import { CurrentHero } from "./components/CurrentHero.tsx";
 import { DailyCard } from "./components/DailyCard.tsx";
@@ -7,25 +6,11 @@ import { DetailsGrid } from "./components/DetailsGrid.tsx";
 import { HourlyCard } from "./components/HourlyCard.tsx";
 import { PinIcon, SearchIcon } from "./components/Icons.tsx";
 import { SearchForm } from "./components/SearchForm.tsx";
+import { SkyBackdrop } from "./components/SkyBackdrop.tsx";
+import { SunArc } from "./components/SunArc.tsx";
+import { hasSunriseAndSunset, phaseOf, sceneFor } from "./sky.ts";
+import { useLocalClock } from "./useLocalClock.ts";
 import { usePlace } from "./usePlace.ts";
-
-/** Picks the background, so the whole screen reflects the weather at a glance. */
-function skyFor(current?: CurrentConditions): string {
-  if (!current) return "sky-clear-day";
-  const time = current.isDay ? "day" : "night";
-  switch (current.condition) {
-    case "CLEAR":
-    case "PARTLY_CLOUDY":
-      return `sky-clear-${time}`;
-    case "SNOW":
-      return `sky-snow-${time}`;
-    case "CLOUDY":
-    case "FOG":
-      return `sky-cloudy-${time}`;
-    default:
-      return `sky-rain-${time}`;
-  }
-}
 
 export function App() {
   const { state, search } = usePlace();
@@ -38,74 +23,89 @@ export function App() {
   }, [state]);
 
   const showSearch = searching || !place;
-  const sky = skyFor(place?.current);
 
-  useEffect(() => {
-    document.body.className = sky;
-  }, [sky]);
+  // The background shows the place's weather and its own time of day.
+  const localMinutes = useLocalClock(place?.utcOffsetSeconds);
+  const today = place?.daily[0];
+  const phase =
+    place && localMinutes !== null
+      ? phaseOf(localMinutes, today?.sunrise, today?.sunset, place.current.isDay)
+      : "day";
+  const scene = sceneFor(place?.current.condition ?? "CLEAR", phase);
 
   return (
-    <div className="app">
-      <header className="top-bar">
-        {place && (
-          <h1 className="place-name">
-            <PinIcon />
-            {place.location.name}
-          </h1>
-        )}
-        {place && (
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={searching ? "Close search" : "Search for another place"}
-            aria-expanded={searching}
-            onClick={() => setSearching((open) => !open)}
-          >
-            <SearchIcon />
-          </button>
-        )}
-      </header>
+    <>
+      <SkyBackdrop scene={scene} />
+      <div className="app">
+        <header className="top-bar">
+          {place && (
+            <h1 className="place-name">
+              <PinIcon />
+              {place.location.name}
+            </h1>
+          )}
+          {place && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={searching ? "Close search" : "Search for another place"}
+              aria-expanded={searching}
+              onClick={() => setSearching((open) => !open)}
+            >
+              <SearchIcon />
+            </button>
+          )}
+        </header>
 
-      {showSearch && (
-        <SearchForm onSearch={search} loading={state.status === "loading"} autoFocus={searching} />
-      )}
+        {showSearch && (
+          <SearchForm onSearch={search} loading={state.status === "loading"} autoFocus={searching} />
+        )}
 
-      <main aria-live="polite" aria-busy={state.status === "loading"}>
-        {state.status === "idle" && (
-          <section className="welcome">
-            <h1>What's the week good for?</h1>
-            <p>Search a city or town to see its forecast and how the next 7 days look for skiing, surfing and sightseeing.</p>
-          </section>
-        )}
-        {state.status === "loading" && (
-          <p className="status">
-            <span className="spinner" aria-hidden="true" /> Checking the forecast for {state.city}…
-          </p>
-        )}
-        {state.status === "notFound" && (
-          <p className="status">No place found called "{state.city}". Check the spelling?</p>
-        )}
-        {state.status === "error" && <p className="status error">{state.message}</p>}
-        {place && (
-          <>
-            <CurrentHero place={place} />
-            <HourlyCard hours={place.hourly} />
-            <ActivitiesCard activities={place.activities} />
-            <DailyCard days={place.daily} />
-            <DetailsGrid place={place} />
-          </>
-        )}
-      </main>
+        <main aria-live="polite" aria-busy={state.status === "loading"}>
+          {state.status === "idle" && (
+            <section className="welcome">
+              <h1>What's the week good for?</h1>
+              <p>Search a city or town to see its forecast and how the next 7 days look for skiing, surfing and sightseeing.</p>
+            </section>
+          )}
+          {state.status === "loading" && (
+            <p className="status">
+              <span className="spinner" aria-hidden="true" /> Checking the forecast for {state.city}…
+            </p>
+          )}
+          {state.status === "notFound" && (
+            <p className="status">No place found called "{state.city}". Check the spelling?</p>
+          )}
+          {state.status === "error" && <p className="status error">{state.message}</p>}
+          {place && (
+            <>
+              <CurrentHero place={place} localMinutes={localMinutes} />
+              <HourlyCard hours={place.hourly} />
+              <ActivitiesCard activities={place.activities} />
+              <DailyCard days={place.daily} />
+              <DetailsGrid place={place} />
+              {today && hasSunriseAndSunset(today.sunrise, today.sunset) && localMinutes !== null && (
+                <SunArc
+                  sunrise={today.sunrise}
+                  sunset={today.sunset!}
+                  nextSunrise={place.daily[1]?.sunrise ?? null}
+                  now={localMinutes}
+                />
+              )}
+            </>
+          )}
+        </main>
 
-      <footer>
-        Forecast by <a href="https://open-meteo.com/">Open-Meteo.com</a>
-        {place?.current.source === "OpenWeather" && (
-          <>
-            {" "}
-            · Current conditions by <a href="https://openweathermap.org/">OpenWeather</a>
-          </>
-        )}
-      </footer>
-    </div>
+        <footer>
+          Forecast by <a href="https://open-meteo.com/">Open-Meteo.com</a>
+          {place?.current.source === "OpenWeather" && (
+            <>
+              {" "}
+              · Current conditions by <a href="https://openweathermap.org/">OpenWeather</a>
+            </>
+          )}
+        </footer>
+      </div>
+    </>
   );
 }

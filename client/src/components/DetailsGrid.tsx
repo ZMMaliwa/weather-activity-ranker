@@ -1,5 +1,5 @@
 import type { Place } from "../api/place.ts";
-import { clockTime, uvLevel } from "../format.ts";
+import { uvLevel } from "../format.ts";
 
 export function DetailsGrid({ place }: { place: Place }) {
   const { current } = place;
@@ -11,13 +11,8 @@ export function DetailsGrid({ place }: { place: Place }) {
       detail: `Peaks at ${Math.round(today.uvIndexMax)}`,
     },
     { label: "Humidity", value: `${current.humidity}%`, detail: current.humidity > 70 ? "Muggy" : "Comfortable" },
-    { label: "Wind", value: `${Math.round(current.windKmh)} km/h`, detail: current.windKmh > 30 ? "Breezy" : "Light" },
-    today?.sunrise &&
-      today.sunset && {
-        label: "Sunrise",
-        value: clockTime(today.sunrise),
-        detail: `Sunset ${clockTime(today.sunset)}`,
-      },
+    { label: "Wind", value: `${Math.round(current.windKmh)} km/h`, detail: windNote(current.windKmh) },
+    { label: "Feels like", value: `${Math.round(current.feelsLikeC)}°`, detail: feelsLikeNote(current) },
   ].filter((tile) => !!tile);
 
   return (
@@ -31,4 +26,18 @@ export function DetailsGrid({ place }: { place: Place }) {
       ))}
     </section>
   );
+}
+
+function feelsLikeNote({ temperatureC, feelsLikeC }: Place["current"]): string {
+  const gap = feelsLikeC - temperatureC;
+  if (gap >= 2) return "Humidity makes it feel warmer";
+  if (gap <= -2) return "Wind makes it feel colder";
+  return "Similar to the actual temperature";
+}
+
+function windNote(kmh: number): string {
+  if (kmh < 12) return "Light";
+  if (kmh < 30) return "Breezy";
+  if (kmh < 50) return "Windy";
+  return "Very windy";
 }

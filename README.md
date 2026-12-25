@@ -73,7 +73,13 @@ The thresholds are sensible guesses, not values checked with skiers or surfers.
 
 ### The UI
 
-It's meant to feel like the Samsung weather app: a full-screen sky gradient that follows the current conditions and day or night, a big thin temperature up top, then frosted-glass cards. Weather and activity icons are inline SVG, so there's no icon library or image assets. Tap an activity to see its score for each day.
+It's meant to feel like the Samsung weather app: an animated sky behind everything, a big thin temperature up top, then frosted-glass cards.
+
+- **The sky shows both the weather and the time of day.** `sky.ts` works out the time of day (dawn, day, dusk or night) from the place's own clock and today's sunrise and sunset, then turns that and the current condition into a scene. A rainy night gets a near-black sky, dark clouds and falling rain. A clear night gets stars and a moon. A clear evening gets a low, warm sun. Storms add lightning, and snow and fog have their own layers. The scene logic is a pure function with its own tests, and `SkyBackdrop` only draws it.
+- **Local time comes from the place, not the browser.** The API returns the place's UTC offset, so looking at Tokyo from Johannesburg shows Tokyo's evening sky, and the clock ticks once a minute.
+- **A sunrise and sunset arc**, as on Samsung phones: the sun moves along a half circle between the two times, with the part already travelled filled in. Before sunrise and after sunset it counts down to the next sunrise. In polar day or night, when there's no real sunrise or sunset, the arc is hidden.
+- Weather and activity icons are inline SVG, and the sky is CSS animation, so there's no icon library or image assets. Animations stop if the device asks for reduced motion.
+- Tap an activity to see its score for each day.
 
 ### Scaling
 
@@ -106,5 +112,6 @@ Shortcuts taken:
 - **API responses are only lightly checked.** I'd validate them with a schema library such as Zod, especially for OpenWeather, where a format change would currently be caught only by the fallback.
 - **Scoring uses daily figures**, so a wet night counts the same as a wet afternoon. The hourly data is already there, so I'd score daylight hours only.
 - **The fallback logs a warning on every failed OpenWeather call.** With a bad key that gets noisy. I'd add a circuit breaker that stops trying for a few minutes.
+- **Rain and snow are a few hundred animated DOM elements.** That's fine on modern phones, but a `<canvas>` would be cheaper on low-end devices.
 - **The screen clears while a new city loads.** I'd keep the previous place on screen with a loading indicator.
 - **Logging is just `console`.** I'd use structured logs with request IDs.

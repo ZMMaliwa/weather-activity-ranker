@@ -1,0 +1,88 @@
+import type { Condition } from "./api/place.ts";
+
+export type Phase = "dawn" | "day" | "dusk" | "night";
+export type Weather = "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow";
+
+/** Everything the background needs to draw, worked out from the weather and the local time. */
+export interface SkyScene {
+  phase: Phase;
+  weather: Weather;
+  /** How many clouds drift across, and whether they're the dark rain kind. */
+  clouds: number;
+  darkClouds: boolean;
+  precipitation: "none" | "drizzle" | "rain" | "storm" | "snow";
+  stars: boolean;
+  sun: boolean;
+  moon: boolean;
+  lightning: boolean;
+}
+
+/** How long either side of sunrise and sunset counts as dawn or dusk. */
+const TWILIGHT_MINUTES = 40;
+
+/** "2026-01-01T05:33" or "05:33" → minutes after midnight. */
+export function minutesOfDay(time: string): number {
+  const hhmm = time.includes("T") ? time.slice(11, 16) : time;
+  const [h = 0, m = 0] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+/** The place's own wall-clock time, whatever time zone the browser is in. */
+export function localMinutes(utcOffsetSeconds: number, now = Date.now()): number {
+  const local = new Date(now + utcOffsetSeconds * 1000);
+  return local.getUTCHours() * 60 + local.getUTCMinutes();
+}
+
+/**
+ * In polar day or night there's no real sunrise or sunset: the times are missing,
+ * or Open-Meteo reports both as midnight.
+ */
+export function hasSunriseAndSunset(
+  sunrise: string | null | undefined,
+  sunset: string | null | undefined,
+): sunrise is string {
+  return !!sunrise && !!sunset && minutesOfDay(sunset) > minutesOfDay(sunrise);
+}
+
+export function phaseOf(
+  nowMinutes: number,
+  sunrise: string | null | undefined,
+  sunset: string | null | undefined,
+  isDayFallback: boolean,
+): Phase {
+  if (!hasSunriseAndSunset(sunrise, sunset)) return isDayFallback ? "day" : "night";
+  const rise = minutesOfDay(sunrise);
+  const set = minutesOfDay(sunset!);
+  if (Math.abs(nowMinutes - rise) <= TWILIGHT_MINUTES) return "dawn";
+  if (Math.abs(nowMinutes - set) <= TWILIGHT_MINUTES) return "dusk";
+  return nowMinutes > rise && nowMinutes < set ? "day" : "night";
+}
+
+const WEATHER: Record<Condition, Weather> = {
+  CLEAR: "clear",
+  PARTLY_CLOUDY: "partly",
+  CLOUDY: "cloudy",
+  FOG: "fog",
+  DRIZZLE: "drizzle",
+  RAIN: "rain",
+  THUNDERSTORM: "storm",
+  SNOW: "snow",
+};
+
+export function sceneFor(condition: Condition, phase: Phase): SkyScene {
+  const weather = WEATHER[condition];
+  const dark = phase === "night";
+  const clearish = weather === "clear" || weather === "partly";
+  return {
+    phase,
+    weather,
+    clouds: { clear: 0, partly: 3, cloudy: 6, fog: 3, drizzle: 5, rain: 6, storm: 7, snow: 5 }[weather],
+    darkClouds: weather === "drizzle" || weather === "rain" || weather === "storm",
+    precipitation:
+      weather === "drizzle" || weather === "rain" || weather === "storm" || weather === "snow" ? weather : "none",
+    stars: dark && clearish,
+    sun: !dark && clearish,
+    moon: dark && clearish,
+    lightning: weather === "storm",
+  };
+}
