@@ -29,15 +29,17 @@ export function forgetPlaces() {
 }
 
 /**
- * The selected place's weather. It reloads when it goes stale (every 10 minutes,
- * or on coming back to the tab); a reload keeps the current page on screen and
- * swaps it when the new data arrives, and keeps it if the reload fails.
+ * The selected place's weather. It's re-checked every minute and on coming back
+ * to the tab, and reloaded once it's 10 minutes old. A reload keeps what's on
+ * screen (the weather, or an error) and swaps it when the new data arrives, so
+ * nothing flashes; a failed reload leaves it as it was.
  */
 export function usePlace(ref: PlaceRef | null): PlaceState {
   const [state, setState] = useState<PlaceState>({ status: "idle" });
   const key = ref ? keyOf(ref) : null;
   const tick = useRefreshTick();
-  // Which place is on screen, so a reload of the same one can happen in the background.
+  // Which place the screen is showing (its weather or its error), so a reload of
+  // the same one can happen in the background.
   const shown = useRef<string | null>(null);
 
   useEffect(() => {
@@ -49,7 +51,10 @@ export function usePlace(ref: PlaceRef | null): PlaceState {
     const cached = cache.get(key);
     if (cached && Date.now() - cached.at < FRESH_FOR_MS) {
       shown.current = key;
-      setState({ status: "success", place: cached.place });
+      // Checked every minute, so don't re-render when nothing changed.
+      setState((current) =>
+        current.status === "success" && current.place === cached.place ? current : { status: "success", place: cached.place },
+      );
       return;
     }
     const inBackground = shown.current === key;
@@ -60,7 +65,7 @@ export function usePlace(ref: PlaceRef | null): PlaceState {
       .then((place) => {
         if (controller.signal.aborted) return;
         if (!place) {
-          shown.current = null;
+          shown.current = key;
           return setState({ status: "notFound" });
         }
         rememberPlace(ref, place);
@@ -69,6 +74,7 @@ export function usePlace(ref: PlaceRef | null): PlaceState {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || inBackground) return;
+        shown.current = key;
         setState({ status: "error", message: error instanceof Error ? error.message : "Something went wrong." });
       });
     return () => controller.abort();

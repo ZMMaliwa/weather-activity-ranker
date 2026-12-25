@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Place } from "./api/place.ts";
 import { App } from "./App.tsx";
@@ -497,4 +497,67 @@ it("only leaves room for the menu button when there is one", async () => {
   stubApi({});
   render(<App />);
   expect(screen.getByRole("complementary", { name: "Saved places" }).classList.contains("has-menu")).toBe(false);
+});
+
+it("reloads within a minute of the weather going stale, with no tab switch", async () => {
+  // Fake only the clock and the interval, so the fake API's promises still settle.
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  try {
+    const api = stubApi({ Johannesburg: johannesburg });
+    // The first answer arrives 5 seconds after the page loads, as it would over a
+    // real network. That's what made a 10-minute timer find the data just short
+    // of stale and wait a further 10 minutes.
+    const first = api.getMockImplementation()!;
+    let arrive!: () => void;
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    api.mockImplementationOnce(async (url, init) => {
+      await arrived;
+      return first(url, init);
+    });
+    savePlaces("Johannesburg");
+    render(<App />);
+    act(() => vi.advanceTimersByTime(5000));
+    arrive();
+    await screen.findByRole("heading", { level: 1, name: "Johannesburg" });
+    const placeLoads = () => api.mock.calls.filter(([, init]) => String(init?.body).includes("query Place(")).length;
+    expect(placeLoads()).toBe(1);
+
+    // Ten minutes after the page loaded, the data is 9 min 55 s old: still fresh.
+    act(() => vi.advanceTimersByTime(10 * 60 * 1000 - 5000));
+    expect(placeLoads()).toBe(1);
+
+    const warmer = { ...johannesburg, current: { ...johannesburg.current, temperatureC: 29 } };
+    const real = api.getMockImplementation()!;
+    api.mockImplementation(async (url, init) =>
+      String(init?.body).includes("query Place(") ? Response.json({ data: { place: warmer } }) : real(url, init),
+    );
+    // A minute later it's past ten minutes old, so that check reloads it.
+    act(() => vi.advanceTimersByTime(60 * 1000));
+    expect(placeLoads()).toBe(2);
+    const hero = screen.getByRole("region", { name: "Current conditions" });
+    expect(await within(hero).findByText("29°")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("retries an error page quietly and shows the weather once it loads", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  try {
+    const api = stubApi({ Johannesburg: new Error("The weather service isn't responding.") });
+    savePlaces("Johannesburg");
+    render(<App />);
+    expect(await screen.findByText("The weather service isn't responding.")).toBeTruthy();
+
+    const real = api.getMockImplementation()!;
+    api.mockImplementation(async (url, init) =>
+      String(init?.body).includes("query Place(") ? Response.json({ data: { place: johannesburg } }) : real(url, init),
+    );
+    act(() => vi.advanceTimersByTime(60 * 1000));
+    // The error stays up while the retry runs, rather than flashing the loading placeholder.
+    expect(screen.queryByText("Checking the forecast…")).toBeNull();
+    expect(await screen.findByRole("heading", { level: 1, name: "Johannesburg" })).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });
