@@ -14,7 +14,7 @@ afterEach(() => {
   forgetSummaries();
 });
 
-const day = (date: string, score: number | null, reason = "Sunny") => ({ date, score, reason });
+const day = (date: string, score: number | null, reason = "Sunny") => ({ date, score, reason, explanation: `${reason}, in a sentence.` });
 
 const johannesburg: Place = {
   location: { id: "993800", name: "Johannesburg", region: "Gauteng", country: "South Africa", countryCode: "ZA" },
@@ -560,4 +560,18 @@ it("retries an error page quietly and shows the weather once it loads", async ()
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("says in plain words what to do each day, without scores", async () => {
+  stubApi({ Johannesburg: johannesburg });
+  savePlaces("Johannesburg");
+  render(<App />);
+
+  const plan = await screen.findByRole("region", { name: "What to do each day" });
+  expect(within(plan).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Today", "Tomorrow"]);
+  expect(within(plan).getByText("Go sightseeing outdoors")).toBeTruthy();
+  expect(within(plan).getByText("Visit a museum, café or shop")).toBeTruthy();
+  expect(within(plan).getByText("Better inside than out, in a sentence.")).toBeTruthy();
+  expect(plan.textContent).toContain("Surfing: not this week. No wave data, in a sentence.");
+  expect(plan.textContent).not.toContain("/100");
 });

@@ -6,7 +6,7 @@ import { rankActivities } from "./rankActivities.ts";
 const forecast = [{ date: "d1" }, { date: "d2" }] as DayWeather[];
 const fixed = (id: ActivityId, scores: Record<string, number | null>): ActivityScorer => ({
   id,
-  scoreDay: (day) => ({ score: scores[day.date] ?? null, reason: "" }),
+  scoreDay: (day) => ({ score: scores[day.date] ?? null, reason: "", explanation: "" }),
 });
 
 it("sorts by average, skips unscored days and puts unscorable activities last", () => {

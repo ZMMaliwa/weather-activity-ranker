@@ -42,7 +42,7 @@ describe("skiing", () => {
     expect(skiing.scoreDay(powder).score).toBe(100);
   });
   it("drops to 0 in a gale", () => {
-    expect(skiing.scoreDay({ ...powder, windMaxKmh: 80 })).toEqual({ score: 0, reason: "Strong wind" });
+    expect(skiing.scoreDay({ ...powder, windMaxKmh: 80 })).toMatchObject({ score: 0, reason: "Strong wind" });
   });
 });
 
@@ -56,11 +56,11 @@ describe("surfing", () => {
     expect(surfing.scoreDay(day({ waves })).score).toBe(100);
   });
   it("penalises both flat and huge seas", () => {
-    expect(surfing.scoreDay(day({ waves: { ...waves, heightM: 0.2 } }))).toEqual({
+    expect(surfing.scoreDay(day({ waves: { ...waves, heightM: 0.2 } }))).toMatchObject({
       score: 0,
       reason: "Waves too small",
     });
-    expect(surfing.scoreDay(day({ waves: { ...waves, heightM: 6 } }))).toEqual({
+    expect(surfing.scoreDay(day({ waves: { ...waves, heightM: 6 } }))).toMatchObject({
       score: 0,
       reason: "Waves dangerously big",
     });
@@ -74,6 +74,14 @@ describe("sightseeing", () => {
     expect(indoorSightseeing.scoreDay(day()).score).toBe(50);
     expect(outdoorSightseeing.scoreDay(wet).score).toBe(0);
     expect(indoorSightseeing.scoreDay(wet).score).toBe(90);
+  });
+  it("explains a sunny day that has a wet moment without contradicting the forecast", () => {
+    expect(outdoorSightseeing.scoreDay(day({ condition: "DRIZZLE", precipitationMm: 0.3 })).explanation).toBe(
+      "It will be mostly sunny, with a little rain at times. The temperature will be comfortable.",
+    );
+    expect(outdoorSightseeing.scoreDay(day({ sunshineHours: 1, tempMaxC: 11 })).explanation).toBe(
+      "It will be cloudy, and mostly dry. It will be cool, so dress warmly.",
+    );
   });
   it("says whether the temperature problem is heat or cold", () => {
     expect(outdoorSightseeing.scoreDay(day({ tempMaxC: 39 })).reason).toBe("Very hot");

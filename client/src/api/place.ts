@@ -53,6 +53,8 @@ export interface DayScore {
   date: string;
   score: number | null;
   reason: string;
+  /** The reason as a plain sentence. */
+  explanation: string;
 }
 
 export interface RankedActivity {
@@ -106,7 +108,7 @@ const PLACE_QUERY = `
         date condition tempMaxC tempMinC precipitationMm precipitationChance
         uvIndexMax sunrise sunset
       }
-      activities { activity averageScore days { date score reason } }
+      activities { activity averageScore days { date score reason explanation } }
     }
   }
 `;

@@ -1,6 +1,7 @@
 import type { Place } from "../api/place.ts";
 import { ActivitiesCard } from "./ActivitiesCard.tsx";
 import { DailyCard } from "./DailyCard.tsx";
+import { DayPlanCard } from "./DayPlanCard.tsx";
 import { Hero } from "./Hero.tsx";
 import { HourlyCard } from "./HourlyCard.tsx";
 import {
@@ -22,6 +23,7 @@ export function WeatherView({ place, localMinutes }: { place: Place; localMinute
       <div className="cards">
         {/* The ranking is what the app is for, so it comes first. */}
         <ActivitiesCard activities={place.activities} />
+        <DayPlanCard activities={place.activities} days={place.daily} />
         <HourlyCard hours={place.hourly} days={place.daily} windGustKmh={place.current.windGustKmh} />
         <DailyCard days={place.daily} currentTempC={place.current.temperatureC} />
         <UvTile place={place} />

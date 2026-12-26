@@ -78,7 +78,10 @@ export const typeDefs = `#graphql
     date: String!
     "0-100, or null when the activity can't be judged"
     score: Int
+    "A few words, e.g. Waves too small"
     reason: String!
+    "The same in a plain sentence, for people who skip the scores"
+    explanation: String!
   }
 
   type RankedActivity {
