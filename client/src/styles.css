@@ -244,9 +244,7 @@ button { font: inherit; color: inherit; }
 .spotlight { --tone: var(--muted); padding: 0.25rem 0 0.75rem; border-bottom: 0.5px solid var(--hairline); }
 .spotlight-head { display: flex; align-items: center; gap: 0.9rem; }
 .spotlight-text { display: flex; flex: 1; flex-direction: column; gap: 0.1rem; min-width: 0; }
-.spotlight-kicker { color: var(--tone); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .spotlight-name { font-size: 1.55rem !important; font-weight: 600; line-height: 1.15; }
-.spotlight-verdict { font-size: 0.95rem; font-weight: 500; }
 .spotlight-text .muted { font-size: 0.82rem; }
 
 .score-ring { position: relative; display: grid; flex-shrink: 0; place-items: center; }

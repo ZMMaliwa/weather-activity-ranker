@@ -286,7 +286,7 @@ it("fills the detail tiles", async () => {
   expect(screen.getByText(/Weather data by/)).toBeTruthy();
 });
 
-it("leads with the week's verdict and top pick, then the rest in ranked order", async () => {
+it("gives the verdict once and leads with the best activity, then the rest in ranked order", async () => {
   stubApi({ Johannesburg: johannesburg });
   savePlaces("Johannesburg");
   render(<App />);
@@ -295,11 +295,10 @@ it("leads with the week's verdict and top pick, then the rest in ranked order", 
   // The verdict is in the hero too, linking down to the card.
   const verdictLink = screen.getByRole("link", { name: "Great week for outdoor sightseeing" });
   expect(verdictLink.getAttribute("href")).toBe("#week");
-  expect(within(week).getByText("Great week for outdoor sightseeing")).toBeTruthy();
+  expect(within(week).queryByText("Great week for outdoor sightseeing")).toBeNull();
 
   const names = [...week.querySelectorAll(".activity-name")].map((n) => n.textContent);
   expect(names).toEqual(["Outdoor sightseeing", "Indoor sightseeing", "Surfing"]);
-  expect(within(week).getByText("Top pick")).toBeTruthy();
   expect(within(week).getByText("Best on Saturday · Dry, mild and sunny")).toBeTruthy();
   expect(within(week).getByText("Not available")).toBeTruthy();
   // The top pick's day-by-day scores are on show without a tap.

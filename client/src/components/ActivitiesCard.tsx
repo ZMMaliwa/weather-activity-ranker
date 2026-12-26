@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { DayScore, RankedActivity } from "../api/place.ts";
-import { weekVerdict } from "../details.ts";
 import { ACTIVITY_LABELS, weekday } from "../format.ts";
 import { ActivityIcon, Glyph } from "./Icons.tsx";
 
@@ -70,14 +69,14 @@ function DayScores({ label, days }: { label: string; days: DayScore[] }) {
 }
 
 /**
- * The point of the app, so it gets the most room: the week's verdict and top
- * pick up front with its day-by-day scores, then the rest of the ranking.
+ * The point of the app, so it gets the most room: the best activity up
+ * front with its day-by-day scores, then the rest of the ranking. The verdict in
+ * words is in the hero, so it isn't repeated here.
  */
 export function ActivitiesCard({ activities }: { activities: RankedActivity[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const top = activities[0]?.averageScore != null ? activities[0] : null;
   const rest = top ? activities.slice(1) : activities;
-  const verdict = weekVerdict(activities);
 
   return (
     <section id="week" className="card area-activities week" aria-labelledby="week-title">
@@ -93,9 +92,7 @@ export function ActivitiesCard({ activities }: { activities: RankedActivity[] })
               <ActivityIcon activity={top.activity} />
             </span>
             <span className="spotlight-text">
-              <span className="spotlight-kicker">Top pick</span>
               <span className="spotlight-name activity-name">{ACTIVITY_LABELS[top.activity]}</span>
-              {verdict && <span className="spotlight-verdict">{verdict}</span>}
               <span className="muted">{bestDayLine(top.days)}</span>
             </span>
             <ScoreRing score={top.averageScore!} size={84} />
