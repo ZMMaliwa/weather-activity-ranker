@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { PlaceLocation } from "../api/place.ts";
 import { conditionLabel } from "../format.ts";
 import { localMinutes, sceneAt } from "../sky.ts";
-import { skyGradient } from "../skyPalette.ts";
+import { paletteFor, skyGradient } from "../skyPalette.ts";
+import { CardClouds } from "./Clouds.tsx";
 import { refOf, type SavedPlace } from "../state/savedPlaces.ts";
 import { useUnits } from "../state/units.tsx";
 import { usePlaceSummary } from "../state/usePlaceSummary.ts";
@@ -123,18 +124,18 @@ function LocationCard({ place, selected, onSelect }: { place: SavedPlace; select
   const summary = usePlaceSummary(refOf(place));
   const { degrees } = useUnits();
   const today = summary?.daily[0];
-  const background = summary
-    ? skyGradient(sceneAt(summary.current, today, summary.utcOffsetSeconds))
-    : undefined;
+  const scene = summary && sceneAt(summary.current, today, summary.utcOffsetSeconds);
+  const palette = scene && paletteFor(scene);
 
   return (
     <button
       type="button"
       className={`location-card ${selected ? "selected" : ""}`}
-      style={{ background }}
+      style={{ background: scene ? skyGradient(scene) : undefined }}
       aria-current={selected ? "true" : undefined}
       onClick={onSelect}
     >
+      {scene && palette && <CardClouds coverage={scene.cloudCover} lit={palette.cloud} shade={palette.shade} />}
       <span className="location-card-top">
         <span>
           <span className="location-card-name">{summary?.location.name ?? place.label.split(",")[0]}</span>

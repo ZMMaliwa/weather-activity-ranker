@@ -1,38 +1,15 @@
-import { useEffect, useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo } from "react";
 import type { SkyScene } from "../sky.ts";
 import { paletteFor, toneOf } from "../skyPalette.ts";
+import { Clouds } from "./Clouds.tsx";
 
 /**
  * The look is modelled on the iPhone Weather app's backgrounds: deep, smooth
- * gradients, soft layered clouds drifting at different depths, rain in depth
+ * gradients, layered clouds drifting at different speeds, rain in depth
  * with drops landing on the "glass", and out-of-focus snowflakes up close.
  */
 
-/**
- * One cumulus is a few overlapping soft circles: x, y and size as fractions of
- * the cloud's width. The lower puffs use the shaded colour, like the underside
- * of a real cloud.
- */
-const PUFFS: { x: number; y: number; size: number; shaded: boolean }[] = [
-  { x: 0.0, y: 0.32, size: 0.42, shaded: true },
-  { x: 0.18, y: 0.08, size: 0.5, shaded: false },
-  { x: 0.42, y: 0.0, size: 0.48, shaded: false },
-  { x: 0.62, y: 0.16, size: 0.38, shaded: false },
-  { x: 0.26, y: 0.34, size: 0.5, shaded: true },
-  { x: 0.55, y: 0.36, size: 0.42, shaded: true },
-];
-
-/**
- * Three depths: far clouds are small and faint, near ones big and solid. They
- * stay where they are and only sway a little, nearer ones a little more.
- */
-const DEPTHS = [
-  { scale: 0.6, top: [0, 22], duration: [26, 34], opacity: 0.65 },
-  { scale: 0.95, top: [4, 32], duration: [20, 26], opacity: 0.85 },
-  { scale: 1.45, top: [8, 42], duration: [15, 20], opacity: 1 },
-] as const;
-
-/** Small seeded generator, so drops and clouds stay put between renders. */
+/** Small seeded generator, so drops and stars stay put between renders. */
 function seeded(seed: number) {
   let state = seed;
   return () => {
@@ -66,26 +43,6 @@ export function SkyBackdrop({ scene }: { scene: SkyScene }) {
       duration: `${between(random, 3, 7)}s`,
     }));
   }, []);
-
-  const clouds = useMemo(() => {
-    const random = seeded(11 + scene.clouds);
-    // Overcast skies need the clouds to cover more of the screen.
-    const spread = tone === "clear" ? 1 : 1.35;
-    return Array.from({ length: scene.clouds }, (_, i) => {
-      const depth = DEPTHS[i % DEPTHS.length]!;
-      const duration = between(random, depth.duration[0], depth.duration[1]);
-      return {
-        depth: i % DEPTHS.length,
-        width: 380 * depth.scale * spread,
-        // Spread evenly across the width, with a little jitter, so none sits alone.
-        left: `${((i + between(random, 0.1, 0.9)) / scene.clouds) * 115 - 30}%`,
-        top: `${between(random, depth.top[0], depth.top[1] * spread)}%`,
-        opacity: depth.opacity,
-        duration,
-        delay: -between(random, 0, duration),
-      };
-    }).sort((a, b) => a.depth - b.depth);
-  }, [scene.clouds, tone]);
 
   const rain = useMemo(() => {
     const { precipitation } = scene;
@@ -139,9 +96,7 @@ export function SkyBackdrop({ scene }: { scene: SkyScene }) {
 
   const style = {
     background: `linear-gradient(180deg, ${top} 0%, ${middle} 52%, ${bottom} 100%)`,
-    "--cloud": palette.cloud,
-    "--shade": palette.shade,
-  } as CSSProperties;
+  };
 
   const twilight = scene.phase === "dawn" || scene.phase === "dusk";
 
@@ -180,34 +135,7 @@ export function SkyBackdrop({ scene }: { scene: SkyScene }) {
       )}
       {scene.moon && <span className="moon" />}
 
-      {clouds.map((cloud, i) => (
-        <div
-          key={i}
-          className={`cloud cloud-depth-${cloud.depth}`}
-          style={{
-            left: cloud.left,
-            top: cloud.top,
-            width: cloud.width,
-            height: cloud.width * 0.6,
-            opacity: cloud.opacity,
-            animationDuration: `${cloud.duration}s`,
-            animationDelay: `${cloud.delay}s`,
-          }}
-        >
-          {PUFFS.map((puff, j) => (
-            <span
-              key={j}
-              className={`puff ${puff.shaded ? "puff-shaded" : ""}`}
-              style={{
-                left: `${puff.x * 100}%`,
-                top: `${puff.y * 100}%`,
-                width: `${puff.size * 100}%`,
-                aspectRatio: "1",
-              }}
-            />
-          ))}
-        </div>
-      ))}
+      <Clouds coverage={scene.cloudCover} lit={palette.cloud} shade={palette.shade} />
 
       {scene.weather === "fog" && (
         <>

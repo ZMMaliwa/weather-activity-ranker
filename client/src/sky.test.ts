@@ -32,7 +32,7 @@ it("uses the place's time zone, not the browser's", () => {
 describe("sceneFor", () => {
   it("draws a rainy night as clouds with rain and no stars", () => {
     expect(sceneFor("RAIN", "night")).toMatchObject({
-      clouds: 9,
+      cloudCover: 0.8,
       precipitation: "rain",
       stars: false,
       moon: false,
@@ -40,7 +40,7 @@ describe("sceneFor", () => {
   });
 
   it("shows stars and the moon on a clear night, the sun on a clear day", () => {
-    expect(sceneFor("CLEAR", "night")).toMatchObject({ stars: true, moon: true, sun: false, clouds: 0 });
+    expect(sceneFor("CLEAR", "night")).toMatchObject({ stars: true, moon: true, sun: false, cloudCover: 0 });
     expect(sceneFor("CLEAR", "day")).toMatchObject({ stars: false, sun: true });
   });
 
