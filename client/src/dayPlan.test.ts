@@ -19,8 +19,8 @@ it("picks each day's best activity, whatever won the week", () => {
 it("says once that something doesn't work all week, including when there's no data", () => {
   const { days, never } = planWeek([scores("OUTDOOR_SIGHTSEEING", 60, 65), scores("SKIING", 0, 0), scores("SURFING", null, null)], forecast);
   expect(never).toEqual([
-    { activity: "SKIING", why: "SKIING 0" },
-    { activity: "SURFING", why: "SURFING null" },
+    { activity: "SKIING", why: "SKIING 0", unknown: false },
+    { activity: "SURFING", why: "SURFING null", unknown: true },
   ]);
   expect(days.map((d) => [d.level, d.avoid])).toEqual([["okay", []], ["okay", []]]);
 });

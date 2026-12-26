@@ -17,8 +17,8 @@ export interface DayPlan {
 
 export interface WeekPlan {
   days: DayPlan[];
-  /** Activities that don't work on any day, said once rather than seven times. */
-  never: { activity: Activity; why: string }[];
+  /** Activities that don't work on any day, said once rather than seven times. `unknown` means there's no data, not bad conditions. */
+  never: { activity: Activity; why: string; unknown: boolean }[];
 }
 
 const GREAT = 70;
@@ -57,5 +57,9 @@ export function planWeek(activities: RankedActivity[], forecast: DayForecast[]):
       },
     ];
   });
-  return { days, never: never.map(({ activity, days }) => ({ activity, why: days[0]!.explanation })) };
+  return { days, never: never.map(({ activity, days }) => ({
+      activity,
+      why: days[0]!.explanation,
+      unknown: days.every((d) => d.score === null),
+    })) };
 }

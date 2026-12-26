@@ -572,6 +572,6 @@ it("says in plain words what to do each day, without scores", async () => {
   expect(within(plan).getByText("Go sightseeing outdoors")).toBeTruthy();
   expect(within(plan).getByText("Visit a museum, café or shop")).toBeTruthy();
   expect(within(plan).getByText("Better inside than out, in a sentence.")).toBeTruthy();
-  expect(plan.textContent).toContain("Surfing: not this week. No wave data, in a sentence.");
+  expect(plan.textContent).toContain("Surfing: No wave data, in a sentence.");
   expect(plan.textContent).not.toContain("/100");
 });

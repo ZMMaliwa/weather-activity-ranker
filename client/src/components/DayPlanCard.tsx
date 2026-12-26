@@ -58,7 +58,8 @@ export function DayPlanCard({ activities, days: forecast }: { activities: Ranked
       <div className="plan-notes">
         {never.map((a) => (
           <p key={a.activity}>
-            <strong>{ACTIVITY_LABELS[a.activity]}:</strong> not this week. {a.why}
+            <strong>{ACTIVITY_LABELS[a.activity]}:</strong> {!a.unknown && "not this week. "}
+            {a.why}
           </p>
         ))}
         <p>This is based on the weather only. Check local warnings before you go surfing or skiing.</p>
